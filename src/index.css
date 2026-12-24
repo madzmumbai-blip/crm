@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #DCFCE7;
+  --color-on-success-container: #14532D;
+
+  --color-warning: #B45309;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #78350F;
+
+  --color-info: #1D4ED8;
+  --color-on-info: #FFFFFF;
+  --color-info-container: #DCE1FF;
+  --color-on-info-container: #002682;
+
+  --color-light-primary: #0037B0;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #1D4ED8;
+  --color-light-on-primary-container: #FFFFFF;
+  --color-light-secondary: #4D5B94;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #DCE1FF;
+  --color-light-on-secondary-container: #1D2C63;
+  --color-light-tertiary: #7F2500;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #FFDBCF;
+  --color-light-on-tertiary-container: #5C1900;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+
+  --color-light-background: #FFFFFF;
+  --color-light-on-background: #1A1B23;
+  --color-light-surface: #FFFFFF;
+  --color-light-surface-dim: #E8E7F3;
+  --color-light-surface-bright: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F3F2FE;
+  --color-light-surface-container: #EDEDF9;
+  --color-light-surface-container-high: #E8E7F3;
+  --color-light-surface-container-highest: #E2E1ED;
+  --color-light-on-surface: #1A1B23;
+  --color-light-surface-variant: #E0E1F4;
+  --color-light-on-surface-variant: #434655;
+  --color-light-outline: #747686;
+  --color-light-outline-variant: #C4C5D7;
+
+  --font-display: "Red Hat Text", sans-serif;
+  --font-headline: "Red Hat Text", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-label: "Instrument Sans", sans-serif;
+  --font-mono: "Red Hat Mono", monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+@layer base {
+  html, body {
+    background-color: #FFFFFF;
+    color: #1A1B23;
+    font-family: "Instrument Sans", sans-serif;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

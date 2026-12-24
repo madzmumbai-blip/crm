@@ -1,0 +1,6 @@
+{
+  "name": "Meridian CRM",
+  "description": "Role-enforced CRM for leads, contacts, companies, deals, tasks, activities, and revenue reporting in INR (Asia/Kolkata).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

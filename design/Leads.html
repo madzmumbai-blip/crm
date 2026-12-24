@@ -1,0 +1,789 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leads — Meridian CRM</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="096db701139e922d===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DCE1FF',
+        'on-info-container': '#002682',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4D5B94',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE1FF',
+        'light-on-secondary-container': '#1D2C63',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCF',
+        'light-on-tertiary-container': '#5C1900',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFFFFF',
+        'light-on-background': '#1A1B23',
+        'light-surface': '#FFFFFF',
+        'light-surface-dim': '#E8E7F3',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F2FE',
+        'light-surface-container': '#EDEDF9',
+        'light-surface-container-high': '#E8E7F3',
+        'light-surface-container-highest': '#E2E1ED',
+        'light-on-surface': '#1A1B23',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#F0F0FB',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#B7C4FF',
+        'dark-on-secondary': '#1D2C63',
+        'dark-secondary-container': '#35437B',
+        'dark-on-secondary-container': '#DCE1FF',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#832700',
+        'dark-on-tertiary-container': '#FFDBCF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E2E1ED',
+        'dark-surface': '#11131B',
+        'dark-surface-dim': '#11131B',
+        'dark-surface-bright': '#373942',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#1A1B23',
+        'dark-surface-container': '#1E1F27',
+        'dark-surface-container-high': '#282932',
+        'dark-surface-container-highest': '#33343D',
+        'dark-on-surface': '#E2E1ED',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E2E1ED',
+        'dark-inverse-on-surface': '#2E3039',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'headline-sm': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-background">
+    <!-- Persistent Left Sidebar -->
+    <aside class="w-60 shrink-0 min-h-screen bg-light-surface-container-low border-r border-light-outline-variant flex flex-col justify-between">
+      <div class="flex flex-col gap-6 p-4">
+        <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-2 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary">
+          <span class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">analytics</span>
+          </span>
+          <span class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">Meridian CRM</span>
+        </a>
+
+        <nav aria-label="Main navigation" class="flex flex-col gap-1">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="../leads/Leads.html" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-light-secondary-container text-light-on-secondary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">group</span>
+            <span data-design-text-token="label-lg">Leads</span>
+          </a>
+          <a href="../deals/Deals.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">view_kanban</span>
+            <span data-design-text-token="label-lg">Deals</span>
+          </a>
+          <a href="../contact-detail/ContactDetail.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">person</span>
+            <span data-design-text-token="label-lg">Contacts</span>
+          </a>
+          <a href="../reports-settings/ReportsAndSettings.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">bar_chart</span>
+            <span data-design-text-token="label-lg">Reports &amp; Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-light-outline-variant">
+        <div class="px-2 py-1 flex items-center justify-between gap-2">
+          <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Enterprise Plan</span>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">Q4 2026</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Bar -->
+      <header class="h-16 bg-light-surface border-b border-light-outline-variant px-6 flex items-center justify-between gap-4 shrink-0">
+        <div class="relative w-80">
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="relative flex items-center w-full">
+            <span class="sr-only font-body text-label-md" data-design-text-token="label-md">Global search</span>
+            <span aria-hidden="true" class="material-symbols-outlined text-headline-sm text-light-on-surface-variant absolute left-3 pointer-events-none">search</span>
+            <input id="global-search-input" type="search" autocomplete="off" placeholder="Search leads, deals, contacts..." class="w-full pl-10 pr-3 py-2 rounded bg-light-surface-container-low border border-light-outline-variant font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:bg-light-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+          </label>
+          <div id="global-search-results" hidden class="absolute left-0 top-full mt-1.5 w-96 bg-light-surface border border-light-outline-variant rounded-md shadow-md z-50 divide-y divide-light-outline-variant overflow-hidden"></div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="relative" data-popover-wrap>
+            <button id="notifications-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" aria-expanded="false" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change relative">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">notifications</span>
+              <span id="notifications-dot" class="w-2 h-2 rounded-full bg-light-primary absolute top-1.5 right-1.5"></span>
+            </button>
+            <div id="notifications-menu" hidden class="absolute right-0 top-full mt-1.5 w-80 bg-light-surface border border-light-outline-variant rounded-md shadow-md z-50 overflow-hidden">
+              <div class="px-4 py-2.5 border-b border-light-outline-variant flex items-center justify-between">
+                <span class="font-headline text-label-lg text-light-on-surface" data-design-text-token="label-lg">Notifications</span>
+                <button id="mark-read-btn" type="button" class="font-body text-label-sm text-light-primary hover:underline">Mark all read</button>
+              </div>
+              <div class="divide-y divide-light-outline-variant">
+                <a href="../contact-detail/ContactDetail.html?lead=jordan-mercer" class="block px-4 py-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="font-body text-label-md text-light-on-surface block">MSA redline call logged</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Jordan Mercer · Northstar Logistics · 18m ago</span>
+                </a>
+                <a href="../contact-detail/ContactDetail.html?lead=clara-lin" class="block px-4 py-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="font-body text-label-md text-light-on-surface block">New inbound lead assigned</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Dr. Clara Lin · Helios BioLabs · 1h ago</span>
+                </a>
+                <a href="../deals/Deals.html" class="block px-4 py-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                  <span class="font-body text-label-md text-light-on-surface block">Deal moved to Negotiation</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">Enterprise License Renewal · $84,000</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative" data-popover-wrap>
+            <button id="user-menu-btn" type="button" aria-expanded="false" class="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+              <span class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary font-headline text-label-md flex items-center justify-center shrink-0">EV</span>
+              <span class="flex flex-col items-start text-left">
+                <span class="font-body text-label-md text-light-on-surface" data-design-text-token="label-md">Elena Vance</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">VP of Sales</span>
+              </span>
+              <span class="material-symbols-outlined text-headline-sm text-light-on-surface-variant" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="user-menu-popover" hidden class="absolute right-0 top-full mt-1.5 w-56 bg-light-surface border border-light-outline-variant rounded-md shadow-md z-50 overflow-hidden">
+              <div class="px-4 py-3 border-b border-light-outline-variant">
+                <span class="font-body text-label-md text-light-on-surface block">Elena Vance</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant block">elena@meridiancrm.io</span>
+              </div>
+              <div class="py-1">
+                <a href="../dashboard/Dashboard.html" class="flex items-center gap-2.5 px-4 py-2 font-body text-body-md text-light-on-surface hover:bg-light-surface-container-low">
+                  <span class="material-symbols-outlined text-headline-sm text-light-on-surface-variant" aria-hidden="true">dashboard</span>
+                  <span>My Pipeline</span>
+                </a>
+                <a href="../reports-settings/ReportsAndSettings.html" class="flex items-center gap-2.5 px-4 py-2 font-body text-body-md text-light-on-surface hover:bg-light-surface-container-low">
+                  <span class="material-symbols-outlined text-headline-sm text-light-on-surface-variant" aria-hidden="true">settings</span>
+                  <span>Team &amp; API Settings</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Content -->
+      <main class="flex-1 p-6 flex flex-col gap-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Leads</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Track incoming prospects, assign owners, and qualify into pipeline.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-surface text-light-on-surface border border-light-outline-variant font-body text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">download</span>
+              <span data-design-text-token="label-lg">Export to Excel</span>
+            </button>
+            <button id="open-add-lead" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">add</span>
+              <span data-design-text-token="label-lg">Add Lead</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filters Toolbar -->
+        <section aria-label="Lead filters" class="bg-light-surface border border-light-outline-variant rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="relative flex items-center w-72">
+              <span class="sr-only">Filter leads</span>
+              <span aria-hidden="true" class="material-symbols-outlined text-headline-sm text-light-on-surface-variant absolute left-3 pointer-events-none">search</span>
+              <input id="lead-search" type="search" placeholder="Search name, company, email..." class="w-full pl-10 pr-3 py-2 rounded bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+            </label>
+
+            <select id="status-filter" aria-label="Filter by status" class="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+              <option value="all">Status: All</option>
+              <option value="New">New</option>
+              <option value="Contacted">Contacted</option>
+              <option value="Qualified">Qualified</option>
+              <option value="Unqualified">Unqualified</option>
+            </select>
+
+            <select id="source-filter" aria-label="Filter by source" class="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+              <option value="all">Source: All</option>
+              <option value="Inbound Web">Inbound Web</option>
+              <option value="Outbound SDR">Outbound SDR</option>
+              <option value="Partner Referral">Partner Referral</option>
+              <option value="Events &amp; Webinars">Events &amp; Webinars</option>
+            </select>
+
+            <select id="owner-filter" aria-label="Filter by owner" class="px-3 py-2 rounded bg-light-surface border border-light-outline-variant font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+              <option value="all">Owner: All</option>
+              <option value="Elena Vance">Elena Vance</option>
+              <option value="Marcus Chen">Marcus Chen</option>
+              <option value="Priya Nair">Priya Nair</option>
+              <option value="David Ross">David Ross</option>
+            </select>
+          </div>
+
+          <span id="lead-count" class="font-body text-body-sm text-light-on-surface-variant tabular-nums" data-design-text-token="body-sm">Showing 7 of 7 leads</span>
+        </section>
+
+        <!-- Leads Table -->
+        <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="w-full overflow-x-auto bg-light-surface border border-light-outline-variant rounded-md">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+              <tr>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Name</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Company</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Phone</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Email</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Source</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Status</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-on-surface-variant">
+                  <span data-design-text-token="label-md">Owner</span>
+                </th>
+                <th scope="col" class="px-4 py-3 font-body text-label-md text-light-primary">
+                  <span data-design-text-token="label-md">Created Date</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="leads-tbody" class="divide-y divide-light-outline-variant">
+              <tr data-lead-id="jordan-mercer" data-status="Qualified" data-source="Inbound Web" data-owner="Elena Vance" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=jordan-mercer" class="text-light-primary hover:underline" data-design-text-token="label-lg">Jordan Mercer</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Northstar Logistics</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (415) 890-3312</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">j.mercer@northstarlog.com</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Inbound Web</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-sm" data-design-text-token="label-sm">Qualified</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Elena Vance</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 22, 2026</td>
+              </tr>
+
+              <tr data-lead-id="clara-lin" data-status="New" data-source="Outbound SDR" data-owner="Marcus Chen" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=clara-lin" class="text-light-primary hover:underline" data-design-text-token="label-lg">Dr. Clara Lin</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Helios BioLabs</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (617) 442-9810</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">clin@heliosbio.io</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Outbound SDR</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-body text-label-sm" data-design-text-token="label-sm">New</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Marcus Chen</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 21, 2026</td>
+              </tr>
+
+              <tr data-lead-id="owen-gallagher" data-status="Contacted" data-source="Partner Referral" data-owner="Priya Nair" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=owen-gallagher" class="text-light-primary hover:underline" data-design-text-token="label-lg">Owen Gallagher</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Apex Freight Ops</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (312) 704-1185</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">owen@apexfreight.co</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Partner Referral</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-label-sm" data-design-text-token="label-sm">Contacted</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Priya Nair</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 19, 2026</td>
+              </tr>
+
+              <tr data-lead-id="sonia-patel" data-status="Qualified" data-source="Inbound Web" data-owner="Elena Vance" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=sonia-patel" class="text-light-primary hover:underline" data-design-text-token="label-lg">Sonia Patel</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Veridian Retail</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (212) 553-7740</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">spatel@veridianretail.com</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Inbound Web</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-sm" data-design-text-token="label-sm">Qualified</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Elena Vance</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 18, 2026</td>
+              </tr>
+
+              <tr data-lead-id="lucas-meyer" data-status="Contacted" data-source="Events &amp; Webinars" data-owner="David Ross" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=lucas-meyer" class="text-light-primary hover:underline" data-design-text-token="label-lg">Lucas Meyer</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Kestrel Robotics</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (512) 391-6022</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">lucas.meyer@kestrel.ai</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Events &amp; Webinars</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-label-sm" data-design-text-token="label-sm">Contacted</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">David Ross</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 16, 2026</td>
+              </tr>
+
+              <tr data-lead-id="nadia-al-mansoor" data-status="New" data-source="Inbound Web" data-owner="Marcus Chen" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=nadia-al-mansoor" class="text-light-primary hover:underline" data-design-text-token="label-lg">Nadia Al-Mansoor</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Cedar Cloud Systems</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (206) 814-9204</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">nadia@cedarcloud.dev</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Inbound Web</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-body text-label-sm" data-design-text-token="label-sm">New</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Marcus Chen</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 15, 2026</td>
+              </tr>
+
+              <tr data-lead-id="trevor-holt" data-status="Unqualified" data-source="Outbound SDR" data-owner="David Ross" class="cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <td class="px-4 py-3 font-body text-body-md font-semibold">
+                  <a href="../contact-detail/ContactDetail.html?lead=trevor-holt" class="text-light-primary hover:underline" data-design-text-token="label-lg">Trevor Holt</a>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Bramble &amp; Co</td>
+                <td class="px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">+1 (303) 619-4401</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">tholt@brambleco.com</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Outbound SDR</td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-error-container text-light-on-error-container font-body text-label-sm" data-design-text-token="label-sm">Unqualified</span>
+                </td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface" data-design-text-token="body-md">David Ross</td>
+                <td class="px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums" data-design-text-token="body-md">Dec 12, 2026</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add Lead Modal -->
+  <div id="add-lead-modal" hidden class="fixed inset-0 z-50 bg-light-on-surface/40 flex items-center justify-center p-4">
+    <div class="bg-light-surface border border-light-outline-variant rounded-md w-full max-w-md p-6 flex flex-col gap-4">
+      <header class="flex items-center justify-between gap-2">
+        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Add New Lead</h2>
+        <button id="close-add-lead" type="button" aria-label="Close modal" class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <form id="add-lead-form" class="flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="font-body text-label-md text-light-on-surface">Full name</span>
+          <input type="text" required placeholder="e.g. Morgan Ellis" class="px-3 py-2 rounded border border-light-outline-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-body text-label-md text-light-on-surface">Company</span>
+          <input type="text" required placeholder="e.g. Summit Health" class="px-3 py-2 rounded border border-light-outline-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-body text-label-md text-light-on-surface">Email</span>
+          <input type="email" required placeholder="m.ellis@summithealth.io" class="px-3 py-2 rounded border border-light-outline-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+        </label>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="cancel-add-lead" type="button" class="px-4 py-2 rounded border border-light-outline-variant font-body text-label-lg text-light-on-surface hover:bg-light-surface-container-low">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container">Save Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const searchInput = document.getElementById('lead-search');
+      const statusFilter = document.getElementById('status-filter');
+      const sourceFilter = document.getElementById('source-filter');
+      const ownerFilter = document.getElementById('owner-filter');
+      const tbody = document.getElementById('leads-tbody');
+      const countEl = document.getElementById('lead-count');
+
+      function applyFilters() {
+        const q = (searchInput.value || '').trim().toLowerCase();
+        const st = statusFilter.value;
+        const src = sourceFilter.value;
+        const own = ownerFilter.value;
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let visible = 0;
+
+        rows.forEach((row) => {
+          const text = row.textContent.toLowerCase();
+          const matchQ = !q || text.includes(q);
+          const matchSt = st === 'all' || row.dataset.status === st;
+          const matchSrc = src === 'all' || row.dataset.source === src;
+          const matchOwn = own === 'all' || row.dataset.owner === own;
+          const show = matchQ && matchSt && matchSrc && matchOwn;
+          row.hidden = !show;
+          if (show) visible += 1;
+        });
+
+        countEl.textContent = `Showing ${visible} of ${rows.length} leads`;
+      }
+
+      [searchInput, statusFilter, sourceFilter, ownerFilter].forEach((el) => {
+        el.addEventListener('input', applyFilters);
+        el.addEventListener('change', applyFilters);
+      });
+
+      tbody.addEventListener('click', (e) => {
+        if (e.target.closest('a, button, input, select')) return;
+        const row = e.target.closest('tr[data-lead-id]');
+        if (!row) return;
+        const link = row.querySelector('a[href]');
+        if (link) link.click();
+      });
+
+      const modal = document.getElementById('add-lead-modal');
+      const openBtn = document.getElementById('open-add-lead');
+      const closeBtn = document.getElementById('close-add-lead');
+      const cancelBtn = document.getElementById('cancel-add-lead');
+      const form = document.getElementById('add-lead-form');
+
+      openBtn.addEventListener('click', () => { modal.hidden = false; });
+      [closeBtn, cancelBtn].forEach((b) => b.addEventListener('click', () => { modal.hidden = true; }));
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inputs = form.querySelectorAll('input');
+        const name = (inputs[0].value || '').trim();
+        const company = (inputs[1].value || '').trim();
+        const email = (inputs[2].value || '').trim();
+        if (!name || !company || !email) return;
+
+        const leadId = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `lead-${Date.now()}`;
+        const customLeads = JSON.parse(sessionStorage.getItem('meridian_custom_leads') || '{}');
+        customLeads[leadId] = {
+          name,
+          company,
+          email,
+          phone: '+1 (415) 555-0199',
+          role: 'Key Contact',
+          status: 'New',
+          owner: 'Elena Vance',
+          source: 'Inbound Web',
+          created: 'Dec 23, 2026',
+          location: 'San Francisco, CA'
+        };
+        sessionStorage.setItem('meridian_custom_leads', JSON.stringify(customLeads));
+
+        const tr = document.createElement('tr');
+        tr.dataset.leadId = leadId;
+        tr.dataset.status = 'New';
+        tr.dataset.source = 'Inbound Web';
+        tr.dataset.owner = 'Elena Vance';
+        tr.className = 'cursor-pointer hover:bg-light-surface-container-low transition-colors duration-state-change';
+
+        const tdName = document.createElement('td');
+        tdName.className = 'px-4 py-3 font-body text-body-md font-semibold';
+        const link = document.createElement('a');
+        link.href = `../contact-detail/ContactDetail.html?lead=${encodeURIComponent(leadId)}`;
+        link.className = 'text-light-primary hover:underline';
+        link.dataset.designTextToken = 'label-lg';
+        link.textContent = name;
+        tdName.appendChild(link);
+
+        const tdCompany = document.createElement('td');
+        tdCompany.className = 'px-4 py-3 font-body text-body-md text-light-on-surface';
+        tdCompany.dataset.designTextToken = 'body-md';
+        tdCompany.textContent = company;
+
+        const tdPhone = document.createElement('td');
+        tdPhone.className = 'px-4 py-3 font-mono text-mono-sm text-light-on-surface-variant tabular-nums';
+        tdPhone.dataset.designTextToken = 'mono-sm';
+        tdPhone.textContent = '+1 (415) 555-0199';
+
+        const tdEmail = document.createElement('td');
+        tdEmail.className = 'px-4 py-3 font-body text-body-md text-light-on-surface-variant';
+        tdEmail.dataset.designTextToken = 'body-md';
+        tdEmail.textContent = email;
+
+        const tdSource = document.createElement('td');
+        tdSource.className = 'px-4 py-3 font-body text-body-md text-light-on-surface-variant';
+        tdSource.dataset.designTextToken = 'body-md';
+        tdSource.textContent = 'Inbound Web';
+
+        const tdStatus = document.createElement('td');
+        tdStatus.className = 'px-4 py-3';
+        const badge = document.createElement('span');
+        badge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-body text-label-sm';
+        badge.dataset.designTextToken = 'label-sm';
+        badge.textContent = 'New';
+        tdStatus.appendChild(badge);
+
+        const tdOwner = document.createElement('td');
+        tdOwner.className = 'px-4 py-3 font-body text-body-md text-light-on-surface';
+        tdOwner.dataset.designTextToken = 'body-md';
+        tdOwner.textContent = 'Elena Vance';
+
+        const tdDate = document.createElement('td');
+        tdDate.className = 'px-4 py-3 font-body text-body-md text-light-on-surface-variant tabular-nums';
+        tdDate.dataset.designTextToken = 'body-md';
+        tdDate.textContent = 'Dec 23, 2026';
+
+        tr.append(tdName, tdCompany, tdPhone, tdEmail, tdSource, tdStatus, tdOwner, tdDate);
+        tbody.prepend(tr);
+        applyFilters();
+
+        modal.hidden = true;
+        form.reset();
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      const input = document.getElementById('global-search-input');
+      const box = document.getElementById('global-search-results');
+      if (!input || !box) return;
+
+      const INDEX = [
+        { type: 'Contact', title: 'Jordan Mercer', sub: 'Northstar Logistics · Qualified', href: '../contact-detail/ContactDetail.html?lead=jordan-mercer' },
+        { type: 'Contact', title: 'Dr. Clara Lin', sub: 'Helios BioLabs · New', href: '../contact-detail/ContactDetail.html?lead=clara-lin' },
+        { type: 'Contact', title: 'Owen Gallagher', sub: 'Apex Freight Ops · Contacted', href: '../contact-detail/ContactDetail.html?lead=owen-gallagher' },
+        { type: 'Contact', title: 'Sonia Patel', sub: 'Veridian Retail · Qualified', href: '../contact-detail/ContactDetail.html?lead=sonia-patel' },
+        { type: 'Contact', title: 'Lucas Meyer', sub: 'Kestrel Robotics · Contacted', href: '../contact-detail/ContactDetail.html?lead=lucas-meyer' },
+        { type: 'Contact', title: 'Nadia Al-Mansoor', sub: 'Cedar Cloud Systems · New', href: '../contact-detail/ContactDetail.html?lead=nadia-al-mansoor' },
+        { type: 'Contact', title: 'Trevor Holt', sub: 'Bramble & Co · Unqualified', href: '../contact-detail/ContactDetail.html?lead=trevor-holt' },
+        { type: 'Deal', title: 'Enterprise License Renewal', sub: 'Northstar Logistics · $84,000 · Negotiation', href: '../deals/Deals.html' },
+        { type: 'Deal', title: 'Multi-Region Rollout', sub: 'Redwood Financial · $75,000 · Proposal', href: '../deals/Deals.html' },
+        { type: 'Deal', title: 'Global Seat Expansion', sub: 'Solstice Energy · $65,000 · Negotiation', href: '../deals/Deals.html' },
+        { type: 'Deal', title: 'Store Ops Analytics', sub: 'Veridian Retail · $56,000 · Qualified', href: '../deals/Deals.html' },
+        { type: 'Deal', title: 'Cloud Migration Pack', sub: 'Helios BioLabs · $42,500 · Qualified', href: '../deals/Deals.html' },
+        { type: 'Page', title: 'Dashboard', sub: 'KPIs, sales funnel, monthly revenue', href: '../dashboard/Dashboard.html' },
+        { type: 'Page', title: 'Leads', sub: 'Lead directory, filters, export', href: '../leads/Leads.html' },
+        { type: 'Page', title: 'Deals Pipeline', sub: 'Kanban board across 6 stages', href: '../deals/Deals.html' },
+        { type: 'Page', title: 'Reports & Settings', sub: 'Sales reports, team roles, API keys', href: '../reports-settings/ReportsAndSettings.html' }
+      ];
+
+      function render(q) {
+        const term = (q || '').trim().toLowerCase();
+        if (!term) {
+          box.hidden = true;
+          box.innerHTML = '';
+          return;
+        }
+        const matches = INDEX.filter((item) =>
+          item.title.toLowerCase().includes(term) ||
+          item.sub.toLowerCase().includes(term) ||
+          item.type.toLowerCase().includes(term)
+        ).slice(0, 6);
+
+        box.innerHTML = '';
+        if (matches.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'px-4 py-3 font-body text-body-sm text-light-on-surface-variant';
+          empty.textContent = `No matches for "${q.trim()}"`;
+          box.appendChild(empty);
+        } else {
+          matches.forEach((m) => {
+            const a = document.createElement('a');
+            a.href = m.href;
+            a.className = 'flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-light-surface-container-low transition-colors duration-state-change';
+            const left = document.createElement('span');
+            left.className = 'flex flex-col min-w-0';
+            const t = document.createElement('span');
+            t.className = 'font-body text-label-md text-light-on-surface truncate';
+            t.textContent = m.title;
+            const s = document.createElement('span');
+            s.className = 'font-body text-body-sm text-light-on-surface-variant truncate';
+            s.textContent = m.sub;
+            left.append(t, s);
+
+            const tag = document.createElement('span');
+            tag.className = 'px-2 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-body text-label-sm shrink-0';
+            tag.textContent = m.type;
+
+            a.append(left, tag);
+            box.appendChild(a);
+          });
+        }
+        box.hidden = false;
+      }
+
+      input.addEventListener('input', () => render(input.value));
+      input.addEventListener('focus', () => { if (input.value.trim()) render(input.value); });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          box.hidden = true;
+          input.blur();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#global-search-input') && !e.target.closest('#global-search-results')) {
+          box.hidden = true;
+        }
+      });
+    })();
+
+    (function () {
+      const notifBtn = document.getElementById('notifications-btn');
+      const notifMenu = document.getElementById('notifications-menu');
+      const notifDot = document.getElementById('notifications-dot');
+      const markReadBtn = document.getElementById('mark-read-btn');
+      const userBtn = document.getElementById('user-menu-btn');
+      const userMenu = document.getElementById('user-menu-popover');
+
+      function closeAll() {
+        if (notifMenu) notifMenu.hidden = true;
+        if (userMenu) userMenu.hidden = true;
+        if (notifBtn) notifBtn.setAttribute('aria-expanded', 'false');
+        if (userBtn) userBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      if (notifBtn && notifMenu) {
+        notifBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = notifMenu.hidden;
+          closeAll();
+          notifMenu.hidden = !willOpen;
+          notifBtn.setAttribute('aria-expanded', String(willOpen));
+        });
+      }
+
+      if (userBtn && userMenu) {
+        userBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = userMenu.hidden;
+          closeAll();
+          userMenu.hidden = !willOpen;
+          userBtn.setAttribute('aria-expanded', String(willOpen));
+        });
+      }
+
+      if (markReadBtn) {
+        markReadBtn.addEventListener('click', () => {
+          if (notifDot) notifDot.hidden = true;
+          markReadBtn.textContent = 'All caught up';
+          markReadBtn.disabled = true;
+          markReadBtn.classList.add('text-light-on-surface-variant');
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#notifications-menu') && !e.target.closest('#notifications-btn') &&
+            !e.target.closest('#user-menu-popover') && !e.target.closest('#user-menu-btn')) {
+          closeAll();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAll();
+      });
+    })();
+  </script>
+
+
+</body></html>
