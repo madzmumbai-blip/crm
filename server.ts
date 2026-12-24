@@ -4,9 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import ExcelJS from 'exceljs';
-import { createServer as createViteServer } from 'vite';
+import { neon } from '@neondatabase/serverless';
+import { waitUntil } from '@vercel/functions';
 
 dotenv.config();
+dotenv.config({ path: '.env.development.local' });
 
 type UserRole = 'Admin' | 'Manager' | 'Sales';
 type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Unqualified';
@@ -143,7 +145,9 @@ interface CrmDatabase {
 
 const PORT = Number(process.env.PORT || 3000);
 const FIRST_ADMIN_EMAIL = 'madzmumbai@gmail.com';
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+// Resolved at startup: env var first, otherwise a random secret persisted in the database
+// so sessions stay valid across serverless instances and cold starts.
+let SESSION_SECRET = (process.env.SESSION_SECRET || '').trim();
 const ENV_ADMIN_PASSCODE = (process.env.ADMIN_PASSCODE || '').trim();
 const ENV_LEADS_API_KEY = (process.env.LEADS_API_KEY || '').trim();
 const V1_LEADS_RATE_LIMIT_MAX = 60;
@@ -383,7 +387,100 @@ function createInitialDb(): CrmDatabase {
   };
 }
 
+const DATABASE_URL = (process.env.DATABASE_URL || '').trim();
+const USE_NEON = Boolean(DATABASE_URL);
+const sql = USE_NEON ? neon(DATABASE_URL) : null;
+let pendingWrite: Promise<void> = Promise.resolve();
+let schemaReady: Promise<void> | null = null;
+
+function normalizeDb(parsed: Partial<CrmDatabase>): CrmDatabase {
+  const fallback = createInitialDb();
+  const next: CrmDatabase = {
+    users: Array.isArray(parsed.users) ? parsed.users : fallback.users,
+    companies: Array.isArray(parsed.companies) ? parsed.companies : [],
+    leads: Array.isArray(parsed.leads) ? parsed.leads : [],
+    contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
+    deals: Array.isArray(parsed.deals) ? parsed.deals : [],
+    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+    activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+    apiKeys: Array.isArray(parsed.apiKeys) ? parsed.apiKeys : [],
+    apiLogs: Array.isArray(parsed.apiLogs) ? parsed.apiLogs.slice(0, MAX_STORED_API_LOGS) : [],
+  };
+  if (!next.users.some((u) => u.email === FIRST_ADMIN_EMAIL)) {
+    next.users.unshift(fallback.users[0]);
+  }
+  return next;
+}
+
+function ensureSchema(): Promise<void> {
+  if (!sql) return Promise.resolve();
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS crm_store (
+        id integer PRIMARY KEY,
+        data jsonb NOT NULL,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )`;
+      await sql`CREATE TABLE IF NOT EXISTS crm_settings (
+        key text PRIMARY KEY,
+        value text NOT NULL
+      )`;
+    })().catch((err) => {
+      schemaReady = null;
+      throw err;
+    });
+  }
+  return schemaReady;
+}
+
+async function resolveSessionSecret(): Promise<void> {
+  if (SESSION_SECRET) return;
+  if (!sql) {
+    SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+    return;
+  }
+  const candidate = crypto.randomBytes(32).toString('hex');
+  await sql`INSERT INTO crm_settings (key, value) VALUES ('session_secret', ${candidate}) ON CONFLICT (key) DO NOTHING`;
+  const rows = (await sql`SELECT value FROM crm_settings WHERE key = 'session_secret'`) as { value: string }[];
+  SESSION_SECRET = rows[0]?.value || candidate;
+}
+
+// Refreshes the shared in-memory db from Neon so every serverless instance sees current data.
+async function hydrateDbFromNeon(): Promise<void> {
+  if (!sql) return;
+  await ensureSchema();
+  await resolveSessionSecret();
+  await pendingWrite;
+  const rows = (await sql`SELECT data FROM crm_store WHERE id = 1`) as { data: Partial<CrmDatabase> }[];
+  if (rows.length === 0) {
+    Object.assign(db, createInitialDb());
+    await sql`INSERT INTO crm_store (id, data) VALUES (1, ${JSON.stringify(db)}::jsonb) ON CONFLICT (id) DO NOTHING`;
+    return;
+  }
+  Object.assign(db, normalizeDb(rows[0].data || {}));
+}
+
+function queueNeonWrite(snapshot: string): Promise<void> {
+  pendingWrite = pendingWrite
+    .catch(() => undefined)
+    .then(async () => {
+      await ensureSchema();
+      await sql!`INSERT INTO crm_store (id, data, updated_at) VALUES (1, ${snapshot}::jsonb, now())
+        ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`;
+    });
+  pendingWrite.catch((err) => console.error('Failed to persist CRM data to Neon:', err));
+  try {
+    waitUntil(pendingWrite.catch(() => undefined));
+  } catch {
+    // waitUntil is only available inside Vercel functions; local writes are awaited per request.
+  }
+  return pendingWrite;
+}
+
 function loadDb(): CrmDatabase {
+  if (USE_NEON) {
+    return createInitialDb();
+  }
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -419,6 +516,10 @@ function loadDb(): CrmDatabase {
 }
 
 function saveDb(db: CrmDatabase): void {
+  if (USE_NEON) {
+    void queueNeonWrite(JSON.stringify(db));
+    return;
+  }
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
@@ -1388,9 +1489,33 @@ function buildOwnerNameMap(): Record<string, string> {
   return map;
 }
 
-async function startServer() {
+export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+
+  if (!USE_NEON && !SESSION_SECRET) {
+    SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+  }
+
+  // Load fresh data from Neon before each API request and make sure writes made
+  // while handling it are committed before the response is sent.
+  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+    if (!USE_NEON) return next();
+    const originalEnd = res.end.bind(res) as (...args: unknown[]) => Response;
+    (res as unknown as { end: (...args: unknown[]) => Response }).end = (...args: unknown[]) => {
+      pendingWrite
+        .catch(() => undefined)
+        .finally(() => originalEnd(...args));
+      return res;
+    };
+    hydrateDbFromNeon()
+      .then(() => next())
+      .catch((err) => {
+        console.error('Failed to load CRM data from Neon:', err);
+        res.status(503).json({ error: 'Database unavailable. Please try again shortly.' });
+      });
+  });
+
   // Allow larger JSON payloads specifically for batch lead ingestion (up to 500 leads)
   app.use('/api/v1/leads', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '256kb' }));
@@ -3573,6 +3698,14 @@ async function startServer() {
     res.status(500).json({ error: 'Internal server error.' });
   });
 
+  return app;
+}
+
+// Local/standalone server. On Vercel the app is served by api/index.ts and the
+// static build in dist/ is served by the platform, so this does not run.
+async function startServer() {
+  const app = createApp();
+
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
@@ -3580,6 +3713,7 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -3592,7 +3726,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start Meridian CRM server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start Meridian CRM server:', err);
+    process.exit(1);
+  });
+}
