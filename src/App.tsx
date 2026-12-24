@@ -51,6 +51,7 @@ export default function App() {
   }
 
   function handleSignOut() {
+    void apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setAuthToken(null);
     setUser(null);
     setActiveView('dashboard');

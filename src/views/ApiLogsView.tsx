@@ -10,7 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '../components/EmptyState';
 import { Pagination, SortButton } from '../components/Pagination';
-import { apiRequest } from '../lib/api';
+import { API_BASE_URL, apiRequest } from '../lib/api';
 import { downloadCSV, formatISTDateTime } from '../lib/format';
 import type { ApiLogEntry, UserRecord } from '../types/crm';
 
@@ -51,8 +51,9 @@ export function ApiLogsView({ user, refreshSignal }: ApiLogsViewProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-  const sampleCurl = `curl -X POST "${origin}/api/v1/leads" \\
+  const apiOrigin =
+    API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
+  const sampleCurl = `curl -X POST "${apiOrigin}/api/v1/leads" \\
   -H "Content-Type: application/json" \\
   -H "x-api-key: $LEADS_API_KEY" \\
   -d '[

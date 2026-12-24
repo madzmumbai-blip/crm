@@ -1,6 +1,31 @@
 // Auth token is kept strictly in JS memory (never stored in localStorage/sessionStorage).
 let memoryToken: string | null = null;
 
+declare const __IS_VERCEL_BUILD__: boolean;
+
+const isVercelBuild =
+  typeof __IS_VERCEL_BUILD__ !== 'undefined' && __IS_VERCEL_BUILD__;
+
+// Use VITE_API_URL only in Vercel builds. In AI Studio preview (dev/shared)
+// and local development, always call relative /api paths on the same server.
+const rawApiBaseUrl = isVercelBuild
+  ? (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '')
+  : '';
+
+export const API_BASE_URL =
+  rawApiBaseUrl &&
+  typeof window !== 'undefined' &&
+  rawApiBaseUrl === window.location.origin
+    ? ''
+    : rawApiBaseUrl;
+
+export function resolveApiUrl(path: string): string {
+  if (!API_BASE_URL || /^https?:\/\//i.test(path)) {
+    return path;
+  }
+  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export function setAuthToken(token: string | null): void {
   memoryToken = token;
 }
@@ -39,7 +64,7 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
 
-  const response = await fetch(path, {
+  const response = await fetch(resolveApiUrl(path), {
     ...options,
     headers,
   });
@@ -74,7 +99,7 @@ export async function downloadAuthenticatedFile(
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
 
-  const response = await fetch(path, { method: 'GET', headers });
+  const response = await fetch(resolveApiUrl(path), { method: 'GET', headers });
 
   if (!response.ok) {
     const contentType = response.headers.get('content-type') || '';
