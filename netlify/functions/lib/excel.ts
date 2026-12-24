@@ -9,7 +9,7 @@ import type {
   LeadSource,
   TaskRecord,
   UserRecord,
-} from '../types/crm';
+} from '../../../src/types/crm';
 
 export type DateRangeKey = 'all' | 'last-30' | 'last-90' | 'this-quarter' | 'ytd' | 'custom';
 
@@ -25,7 +25,7 @@ export interface ParsedDateRange {
 export const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-export function getISTDayKeyLocal(input: string | Date): string {
+export function getISTDayKey(input: string | Date): string {
   const date = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-CA', {
@@ -88,11 +88,11 @@ export function parseDateRange(
   const key: DateRangeKey = validKeys.includes(keyCandidate) ? keyCandidate : 'all';
 
   const now = Date.now();
-  const todayIST = getISTDayKeyLocal(new Date(now));
+  const todayIST = getISTDayKey(new Date(now));
   const [curYear, curMonth] = todayIST.split('-').map(Number);
 
   if (key === 'last-30') {
-    const startDate = getISTDayKeyLocal(new Date(now - 29 * 86400000));
+    const startDate = getISTDayKey(new Date(now - 29 * 86400000));
     return {
       key,
       label: 'Last 30 Days',
@@ -103,7 +103,7 @@ export function parseDateRange(
     };
   }
   if (key === 'last-90') {
-    const startDate = getISTDayKeyLocal(new Date(now - 89 * 86400000));
+    const startDate = getISTDayKey(new Date(now - 89 * 86400000));
     return {
       key,
       label: 'Last 90 Days',
@@ -169,7 +169,6 @@ export function parseDateRange(
       endMs,
     };
   }
-
   return { key: 'all', label: 'All Time', startMs: null, endMs: null };
 }
 
@@ -187,8 +186,7 @@ export function isDateInRange(value: string | undefined | null, range: ParsedDat
 }
 
 export function getMonthsForRange(range: ParsedDateRange): string[] {
-  const now = new Date();
-  const currentMonthKey = getISTMonthKey(now);
+  const currentMonthKey = getISTMonthKey(new Date());
   const [curYear, curMonth] = currentMonthKey.split('-').map(Number);
 
   let startYm: string;
@@ -318,7 +316,6 @@ function styleSheetHeaderRow(sheet: ExcelJS.Worksheet, columnCount: number): voi
       right: { style: 'thin', color: { argb: 'FF1D4ED8' } },
     };
   });
-
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
   if (columnCount > 0) {
     sheet.autoFilter = {
@@ -348,21 +345,9 @@ export function buildLeadsSheet(
 ): void {
   const sheet = wb.addWorksheet('Leads');
   const headers = [
-    'Lead ID',
-    'Name',
-    'Company',
-    'Role',
-    'Phone',
-    'Email',
-    'Location',
-    'Source',
-    'Status',
-    'Converted',
-    'Estimated Value (INR)',
-    'Owner',
-    'Notes',
-    'Created (IST)',
-    'Updated (IST)',
+    'Lead ID', 'External ID', 'Name', 'Company', 'Role', 'Phone', 'Email',
+    'Location', 'Source', 'Status', 'Converted', 'Estimated Value (INR)',
+    'Owner', 'Notes', 'Created (IST)', 'Updated (IST)',
   ];
   sheet.addRow(headers);
   styleSheetHeaderRow(sheet, headers.length);
@@ -371,24 +356,25 @@ export function buildLeadsSheet(
     const row = sheet.addRow([]);
     const isConverted = Boolean(l.convertedAt) || Boolean(l.convertedContactId) || convertedIds.has(l.id);
     setSafeTextCell(row.getCell(1), l.id, true);
-    setSafeTextCell(row.getCell(2), l.name);
-    setSafeTextCell(row.getCell(3), l.company);
-    setSafeTextCell(row.getCell(4), l.role);
-    setSafeTextCell(row.getCell(5), l.phone, true);
-    setSafeTextCell(row.getCell(6), l.email);
-    setSafeTextCell(row.getCell(7), l.location);
-    setSafeTextCell(row.getCell(8), l.sourceLabel || l.source);
-    setSafeTextCell(row.getCell(9), l.status);
-    setSafeTextCell(row.getCell(10), isConverted ? 'Yes' : 'No');
-    setInrCurrencyCell(row.getCell(11), l.value);
-    setSafeTextCell(row.getCell(12), ownerNames[l.ownerId] || l.ownerId);
-    setSafeTextCell(row.getCell(13), l.notes || '');
-    setISTDateCell(row.getCell(14), l.createdAt, true);
-    setISTDateCell(row.getCell(15), l.updatedAt, true);
+    setSafeTextCell(row.getCell(2), l.externalId || '', true);
+    setSafeTextCell(row.getCell(3), l.name);
+    setSafeTextCell(row.getCell(4), l.company);
+    setSafeTextCell(row.getCell(5), l.role);
+    setSafeTextCell(row.getCell(6), l.phone, true);
+    setSafeTextCell(row.getCell(7), l.email);
+    setSafeTextCell(row.getCell(8), l.location);
+    setSafeTextCell(row.getCell(9), l.sourceLabel || l.source);
+    setSafeTextCell(row.getCell(10), l.status);
+    setSafeTextCell(row.getCell(11), isConverted ? 'Yes' : 'No');
+    setInrCurrencyCell(row.getCell(12), l.value);
+    setSafeTextCell(row.getCell(13), ownerNames[l.ownerId] || l.ownerId);
+    setSafeTextCell(row.getCell(14), l.notes || '');
+    setISTDateCell(row.getCell(15), l.createdAt, true);
+    setISTDateCell(row.getCell(16), l.updatedAt, true);
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 22, 26, 20, 18, 26, 18, 18, 14, 12, 20, 20, 34, 20, 20].forEach((w, i) => {
+  [16, 16, 22, 26, 20, 18, 26, 18, 18, 14, 12, 20, 20, 34, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -400,18 +386,8 @@ export function buildContactsSheet(
 ): void {
   const sheet = wb.addWorksheet('Contacts');
   const headers = [
-    'Contact ID',
-    'Name',
-    'Company',
-    'Title / Role',
-    'Email',
-    'Phone',
-    'Location',
-    'Source',
-    'Status',
-    'Owner',
-    'Created (IST)',
-    'Updated (IST)',
+    'Contact ID', 'Name', 'Company', 'Title / Role', 'Email', 'Phone',
+    'Location', 'Source', 'Status', 'Owner', 'Created (IST)', 'Updated (IST)',
   ];
   sheet.addRow(headers);
   styleSheetHeaderRow(sheet, headers.length);
@@ -445,17 +421,8 @@ export function buildCompaniesSheet(
 ): void {
   const sheet = wb.addWorksheet('Companies');
   const headers = [
-    'Company ID',
-    'Name',
-    'Industry',
-    'Tier',
-    'Employees',
-    'Annual Revenue (INR)',
-    'Location',
-    'Website',
-    'Owner',
-    'Created (IST)',
-    'Updated (IST)',
+    'Company ID', 'Name', 'Industry', 'Tier', 'Employees',
+    'Annual Revenue (INR)', 'Location', 'Website', 'Owner', 'Created (IST)', 'Updated (IST)',
   ];
   sheet.addRow(headers);
   styleSheetHeaderRow(sheet, headers.length);
@@ -491,15 +458,8 @@ export function buildDealsSheet(
 ): void {
   const sheet = wb.addWorksheet('Deals');
   const headers = [
-    'Deal ID',
-    'Title',
-    'Company',
-    'Stage',
-    'Value (INR)',
-    'Close Date (IST)',
-    'Owner',
-    'Created (IST)',
-    'Updated (IST)',
+    'Deal ID', 'Title', 'Company', 'Stage', 'Value (INR)',
+    'Close Date (IST)', 'Owner', 'Created (IST)', 'Updated (IST)',
   ];
   sheet.addRow(headers);
   styleSheetHeaderRow(sheet, headers.length);
@@ -530,14 +490,8 @@ export function buildTasksSheet(
 ): void {
   const sheet = wb.addWorksheet('Tasks');
   const headers = [
-    'Task ID',
-    'Title',
-    'Status',
-    'Due Date & Time (IST)',
-    'Related To',
-    'Owner',
-    'Created (IST)',
-    'Updated (IST)',
+    'Task ID', 'Title', 'Status', 'Due Date & Time (IST)',
+    'Related To', 'Owner', 'Created (IST)', 'Updated (IST)',
   ];
   sheet.addRow(headers);
   styleSheetHeaderRow(sheet, headers.length);
@@ -567,14 +521,8 @@ export function buildActivitiesSheet(
 ): void {
   const sheet = wb.addWorksheet('Activities');
   const headers = [
-    'Activity ID',
-    'Type',
-    'Title',
-    'Details',
-    'Related Type',
-    'Related Record',
-    'Owner',
-    'Occurred (IST)',
+    'Activity ID', 'Type', 'Title', 'Details',
+    'Related Type', 'Related Record', 'Owner', 'Occurred (IST)',
   ];
   sheet.addRow(headers);
   styleSheetHeaderRow(sheet, headers.length);
@@ -617,7 +565,7 @@ export function buildSummarySheet(
 
   sheet.mergeCells('A1:D1');
   const titleCell = sheet.getCell('A1');
-  titleCell.value = 'Meridian CRM — Demo Summary Report';
+  titleCell.value = 'Meridian CRM — Executive Summary Report';
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0037B0' } };
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -626,10 +574,10 @@ export function buildSummarySheet(
   const nowStr = new Date().toISOString();
   const metaRows: Array<[string, string | Date]> = [
     ['Generated At (IST)', toExcelISTDate(nowStr, false) || nowStr],
-    ['Generated By', `${user.name} (Demo)`],
-    ['Dataset', 'Demo data (browser localStorage)'],
+    ['Generated By', user.name],
     ['Date Range', range.label],
     ['Currency / Timezone', 'INR (₹) / Asia/Kolkata (IST)'],
+    ['Storage', 'Netlify Blobs (strong consistency)'],
   ];
 
   metaRows.forEach(([label, val], idx) => {
@@ -659,7 +607,6 @@ export function buildSummarySheet(
   const convertedLeads = leads.filter(
     (l) => Boolean(l.convertedAt) || Boolean(l.convertedContactId) || convertedIds.has(l.id)
   ).length;
-  const conversionRate = leads.length > 0 ? convertedLeads / leads.length : 0;
   const openDeals = deals.filter((d) => d.stage !== 'Won' && d.stage !== 'Lost');
   const wonDeals = deals.filter((d) => d.stage === 'Won');
   const lostDeals = deals.filter((d) => d.stage === 'Lost');
@@ -670,13 +617,13 @@ export function buildSummarySheet(
   const kpiRows: Array<{ label: string; value: number; format: 'int' | 'inr' | 'pct'; note: string; mod: string }> = [
     { label: 'Total Leads', value: leads.length, format: 'int', note: 'Leads matching selected date range', mod: 'Leads' },
     { label: 'Converted Leads', value: convertedLeads, format: 'int', note: 'Leads converted via Convert Lead workflow', mod: 'Leads' },
-    { label: 'Conversion Rate', value: conversionRate, format: 'pct', note: 'Converted leads / total leads', mod: 'Leads' },
+    { label: 'Conversion Rate', value: leads.length > 0 ? convertedLeads / leads.length : 0, format: 'pct', note: 'Converted leads / total leads', mod: 'Leads' },
     { label: 'Open Deals', value: openDeals.length, format: 'int', note: 'Deals not in Won or Lost stage', mod: 'Deals' },
-    { label: 'Pipeline Value (INR)', value: pipelineValue, format: 'inr', note: 'Total value of deals not Won or Lost', mod: 'Deals' },
+    { label: 'Pipeline Value (INR)', value: pipelineValue, format: 'inr', note: 'Total value of open deals', mod: 'Deals' },
     { label: 'Won Deals', value: wonDeals.length, format: 'int', note: 'Closed-won deals', mod: 'Deals' },
     { label: 'Won Revenue (INR)', value: wonRevenue, format: 'inr', note: 'Total value of Won deals', mod: 'Deals' },
     { label: 'Lost Deals', value: lostDeals.length, format: 'int', note: 'Closed-lost deals', mod: 'Deals' },
-    { label: 'Contacts', value: contacts.length, format: 'int', note: 'Demo CRM contacts', mod: 'Contacts' },
+    { label: 'Contacts', value: contacts.length, format: 'int', note: 'CRM contacts', mod: 'Contacts' },
     { label: 'Companies', value: companies.length, format: 'int', note: 'Account records', mod: 'Companies' },
     { label: 'Open Tasks', value: openTasksCount, format: 'int', note: `${tasks.length} total tasks`, mod: 'Tasks' },
     { label: 'Activities Logged', value: activities.length, format: 'int', note: 'Calls, emails, meetings, notes & stage changes', mod: 'Activities' },
@@ -771,22 +718,15 @@ export function buildSummarySheet(
   sheet.getColumn(4).width = 18;
 }
 
-export async function downloadWorkbookInBrowser(
-  wb: ExcelJS.Workbook,
-  filename: string
-): Promise<void> {
+export async function workbookToResponse(wb: ExcelJS.Workbook, filename: string): Promise<Response> {
   const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const buffer = await wb.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  const buf = await wb.xlsx.writeBuffer();
+  return new Response(new Uint8Array(buf as ArrayBuffer), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${safeName}"`,
+      'Cache-Control': 'no-store',
+    },
   });
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = objectUrl;
-  link.download = safeName;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }

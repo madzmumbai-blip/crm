@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
-import { DEMO_USER, resetDemoData } from './lib/api';
-import type { RouteView } from './types/crm';
+import { AuthGate, type AuthStatusResponse } from './components/AuthGate';
+import { apiRequest, setAuthToken, setUnauthorizedHandler } from './lib/api';
+import type { RouteView, UserRecord } from './types/crm';
+import { ApiLogsView } from './views/ApiLogsView';
 import { CompaniesView } from './views/CompaniesView';
 import { ContactDetailView } from './views/ContactDetailView';
 import { ContactsView } from './views/ContactsView';
@@ -12,10 +14,34 @@ import { ReportsSettingsView } from './views/ReportsSettingsView';
 import { TasksView } from './views/TasksView';
 
 export default function App() {
-  const user = DEMO_USER;
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [user, setUser] = useState<UserRecord | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<RouteView>('dashboard');
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const [refreshSignal, setRefreshSignal] = useState(0);
+
+  const loadAuthStatus = useCallback(async () => {
+    try {
+      setBootError(null);
+      const res = await apiRequest<AuthStatusResponse>('/api/auth/status');
+      setAuthStatus(res);
+    } catch (err) {
+      setBootError(
+        err instanceof Error ? err.message : 'Unable to connect to the CRM API.'
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthToken(null);
+      setUser(null);
+      loadAuthStatus();
+    });
+    loadAuthStatus();
+    return () => setUnauthorizedHandler(null);
+  }, [loadAuthStatus]);
 
   function handleNavigate(view: RouteView, entityId?: string) {
     if (view === 'contact-detail' && entityId) {
@@ -24,15 +50,61 @@ export default function App() {
     setActiveView(view);
   }
 
-  function handleResetDemo() {
-    resetDemoData();
-    setSelectedContactId(null);
+  function handleSignOut() {
+    void apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setAuthToken(null);
+    setUser(null);
     setActiveView('dashboard');
-    setRefreshSignal((s) => s + 1);
+    setSelectedContactId(null);
+    loadAuthStatus();
   }
 
   function handleDataChanged() {
     setRefreshSignal((s) => s + 1);
+  }
+
+  if (bootError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-light-surface-container-low">
+        <div className="max-w-md w-full bg-light-surface border border-light-outline-variant rounded-md p-6 flex flex-col gap-3">
+          <h1 className="font-headline text-[18px] font-semibold text-light-on-surface">
+            Connection error
+          </h1>
+          <p className="font-body text-[14px] text-light-on-surface-variant">
+            {bootError}
+          </p>
+          <button
+            type="button"
+            onClick={loadAuthStatus}
+            className="w-fit px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authStatus) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-light-surface-container-low">
+        <span className="font-body text-[14px] text-light-on-surface-variant">
+          Loading Meridian CRM...
+        </span>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthGate
+        status={authStatus}
+        onAuthenticated={(authedUser) => {
+          setUser(authedUser);
+          setActiveView('dashboard');
+        }}
+      />
+    );
   }
 
   return (
@@ -40,7 +112,7 @@ export default function App() {
       user={user}
       activeView={activeView}
       onNavigate={handleNavigate}
-      onResetDemo={handleResetDemo}
+      onSignOut={handleSignOut}
       refreshSignal={refreshSignal}
     >
       {activeView === 'dashboard' && (
@@ -98,11 +170,10 @@ export default function App() {
         />
       )}
       {activeView === 'reports-settings' && (
-        <ReportsSettingsView
-          user={user}
-          onResetDemo={handleResetDemo}
-          refreshSignal={refreshSignal}
-        />
+        <ReportsSettingsView user={user} refreshSignal={refreshSignal} />
+      )}
+      {activeView === 'api-logs' && (
+        <ApiLogsView user={user} refreshSignal={refreshSignal} />
       )}
     </AppShell>
   );

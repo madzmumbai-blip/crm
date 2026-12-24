@@ -47,7 +47,7 @@ export function ConfirmDialog({
             onClick={onConfirm}
             className="px-4 py-2 rounded-[8px] bg-light-error text-light-on-error font-body text-[14px] font-semibold hover:opacity-90 disabled:opacity-60"
           >
-            {busy ? 'Deleting...' : confirmLabel}
+            {busy ? confirmLabel : confirmLabel}
           </button>
         </div>
       </div>

@@ -6,8 +6,9 @@ import {
   ChevronDown,
   Kanban,
   LayoutDashboard,
+  LogOut,
   Menu,
-  RotateCcw,
+  ScrollText,
   Search,
   User,
   Users,
@@ -23,7 +24,7 @@ interface AppShellProps {
   user: UserRecord;
   activeView: RouteView;
   onNavigate: (view: RouteView, entityId?: string) => void;
-  onResetDemo: () => void;
+  onSignOut: () => void;
   children: ReactNode;
   refreshSignal: number;
 }
@@ -42,14 +43,15 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'contacts', label: 'Contacts', icon: User },
   { id: 'companies', label: 'Companies', icon: Building2 },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  { id: 'reports-settings', label: 'Reports', icon: BarChart3 },
+  { id: 'reports-settings', label: 'Reports & Settings', icon: BarChart3 },
+  { id: 'api-logs', label: 'API Logs', icon: ScrollText },
 ];
 
 export function AppShell({
   user,
   activeView,
   onNavigate,
-  onResetDemo,
+  onSignOut,
   children,
   refreshSignal,
 }: AppShellProps) {
@@ -206,15 +208,15 @@ export function AppShell({
       <div className="p-4 border-t border-light-outline-variant flex flex-col gap-3">
         <div className="px-2 flex items-center justify-between gap-2 text-[12px] text-light-on-surface-variant">
           <span>INR · IST</span>
-          <span className="font-mono text-[11px]">Demo data</span>
+          <span className="font-mono text-[11px]">{user.role}</span>
         </div>
         <button
           type="button"
-          onClick={onResetDemo}
+          onClick={onSignOut}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] font-body text-[13px] font-semibold text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors whitespace-nowrap"
         >
-          <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Reset Demo Data</span>
+          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Sign Out</span>
         </button>
       </div>
     </aside>
@@ -305,13 +307,6 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span
-              className="inline-flex items-center px-2.5 py-1 rounded-[6px] border border-amber-300 bg-amber-50 text-amber-900 font-body text-[12px] font-semibold whitespace-nowrap"
-              title="All records are sample data saved in your browser's localStorage"
-            >
-              Demo data
-            </span>
-
             {/* Notifications */}
             <div ref={notifRef} className="relative">
               <button
@@ -439,18 +434,29 @@ export function AppShell({
                       className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low"
                     >
                       <BarChart3 className="w-4 h-4 text-light-on-surface-variant" />
-                      <span>Reports</span>
+                      <span>Reports &amp; Settings</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         setUserMenuOpen(false);
-                        onResetDemo();
+                        onNavigate('api-logs');
                       }}
                       className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low"
                     >
-                      <RotateCcw className="w-4 h-4 text-light-on-surface-variant" />
-                      <span>Reset Demo Data</span>
+                      <ScrollText className="w-4 h-4 text-light-on-surface-variant" />
+                      <span>API Logs</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onSignOut();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-error hover:bg-light-error-container/50"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Sign Out</span>
                     </button>
                   </div>
                 </div>
