@@ -6,11 +6,9 @@ import {
   ChevronDown,
   Kanban,
   LayoutDashboard,
-  LogOut,
   Menu,
-  ScrollText,
+  RotateCcw,
   Search,
-  Settings,
   User,
   Users,
   X,
@@ -25,7 +23,7 @@ interface AppShellProps {
   user: UserRecord;
   activeView: RouteView;
   onNavigate: (view: RouteView, entityId?: string) => void;
-  onSignOut: () => void;
+  onResetDemo: () => void;
   children: ReactNode;
   refreshSignal: number;
 }
@@ -44,25 +42,14 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'contacts', label: 'Contacts', icon: User },
   { id: 'companies', label: 'Companies', icon: Building2 },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  {
-    id: 'reports-settings',
-    label: 'Reports & Settings',
-    icon: BarChart3,
-    roles: ['Admin', 'Manager'],
-  },
-  {
-    id: 'api-logs',
-    label: 'API Logs',
-    icon: ScrollText,
-    roles: ['Admin'],
-  },
+  { id: 'reports-settings', label: 'Reports', icon: BarChart3 },
 ];
 
 export function AppShell({
   user,
   activeView,
   onNavigate,
-  onSignOut,
+  onResetDemo,
   children,
   refreshSignal,
 }: AppShellProps) {
@@ -219,15 +206,15 @@ export function AppShell({
       <div className="p-4 border-t border-light-outline-variant flex flex-col gap-3">
         <div className="px-2 flex items-center justify-between gap-2 text-[12px] text-light-on-surface-variant">
           <span>INR · IST</span>
-          <span className="font-mono text-[11px]">{user.role}</span>
+          <span className="font-mono text-[11px]">Demo data</span>
         </div>
         <button
           type="button"
-          onClick={onSignOut}
+          onClick={onResetDemo}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] font-body text-[13px] font-semibold text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors whitespace-nowrap"
         >
-          <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>Sign Out</span>
+          <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Reset Demo Data</span>
         </button>
       </div>
     </aside>
@@ -318,6 +305,13 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <span
+              className="inline-flex items-center px-2.5 py-1 rounded-[6px] border border-amber-300 bg-amber-50 text-amber-900 font-body text-[12px] font-semibold whitespace-nowrap"
+              title="All records are sample data saved in your browser's localStorage"
+            >
+              Demo data
+            </span>
+
             {/* Notifications */}
             <div ref={notifRef} className="relative">
               <button
@@ -436,29 +430,27 @@ export function AppShell({
                       <LayoutDashboard className="w-4 h-4 text-light-on-surface-variant" />
                       <span>My Pipeline</span>
                     </button>
-                    {(user.role === 'Admin' || user.role === 'Manager') && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUserMenuOpen(false);
-                          onNavigate('reports-settings');
-                        }}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low"
-                      >
-                        <Settings className="w-4 h-4 text-light-on-surface-variant" />
-                        <span>Reports &amp; Settings</span>
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => {
                         setUserMenuOpen(false);
-                        onSignOut();
+                        onNavigate('reports-settings');
                       }}
-                      className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-error hover:bg-light-error-container/50"
+                      className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low"
                     >
-                      <LogOut className="w-4 h-4" />
-                      <span>Sign Out</span>
+                      <BarChart3 className="w-4 h-4 text-light-on-surface-variant" />
+                      <span>Reports</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onResetDemo();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low"
+                    >
+                      <RotateCcw className="w-4 h-4 text-light-on-surface-variant" />
+                      <span>Reset Demo Data</span>
                     </button>
                   </div>
                 </div>

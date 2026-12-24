@@ -190,8 +190,7 @@ export type RouteView =
   | 'contact-detail'
   | 'companies'
   | 'tasks'
-  | 'reports-settings'
-  | 'api-logs';
+  | 'reports-settings';
 
 export const LEAD_STATUSES: LeadStatus[] = ['New', 'Contacted', 'Qualified', 'Unqualified'];
 export const LEAD_SOURCES: LeadSource[] = [

@@ -1,5 +1,4 @@
 import ExcelJS from 'exceljs';
-import type { Response } from 'express';
 import type {
   ActivityRecord,
   CompanyRecord,
@@ -8,9 +7,9 @@ import type {
   DealStage,
   LeadRecord,
   LeadSource,
-  StoredUser,
   TaskRecord,
-} from './types';
+  UserRecord,
+} from '../types/crm';
 
 export type DateRangeKey = 'all' | 'last-30' | 'last-90' | 'this-quarter' | 'ytd' | 'custom';
 
@@ -26,7 +25,7 @@ export interface ParsedDateRange {
 export const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
-export function getISTDayKey(input: string | Date): string {
+export function getISTDayKeyLocal(input: string | Date): string {
   const date = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat('en-CA', {
@@ -57,7 +56,7 @@ export function formatISTMonthLabel(ym: string): string {
   }).format(d);
 }
 
-export function getRecentMonths(count: number): string[] {
+function getRecentMonths(count: number): string[] {
   const now = new Date();
   const months: string[] = [];
   for (let i = count - 1; i >= 0; i -= 1) {
@@ -67,37 +66,33 @@ export function getRecentMonths(count: number): string[] {
   return months;
 }
 
-export function istDayStartMs(dateStr: string): number | null {
+function istDayStartMs(dateStr: string): number | null {
   if (!DATE_ONLY_RE.test(dateStr)) return null;
   const ms = Date.parse(`${dateStr}T00:00:00.000+05:30`);
   return Number.isNaN(ms) ? null : ms;
 }
 
-export function istDayEndMs(dateStr: string): number | null {
+function istDayEndMs(dateStr: string): number | null {
   if (!DATE_ONLY_RE.test(dateStr)) return null;
   const ms = Date.parse(`${dateStr}T23:59:59.999+05:30`);
   return Number.isNaN(ms) ? null : ms;
 }
 
-function cleanStr(input: unknown, maxLen: number): string {
-  return typeof input === 'string' ? input.trim().slice(0, maxLen) : '';
-}
-
 export function parseDateRange(
-  rawRange: unknown,
-  rawFrom?: unknown,
-  rawTo?: unknown
+  rawRange: string | null,
+  rawFrom?: string | null,
+  rawTo?: string | null
 ): ParsedDateRange {
-  const keyCandidate = cleanStr(rawRange, 24) as DateRangeKey;
+  const keyCandidate = (rawRange || '').trim() as DateRangeKey;
   const validKeys: DateRangeKey[] = ['all', 'last-30', 'last-90', 'this-quarter', 'ytd', 'custom'];
   const key: DateRangeKey = validKeys.includes(keyCandidate) ? keyCandidate : 'all';
 
   const now = Date.now();
-  const todayIST = getISTDayKey(new Date(now));
+  const todayIST = getISTDayKeyLocal(new Date(now));
   const [curYear, curMonth] = todayIST.split('-').map(Number);
 
   if (key === 'last-30') {
-    const startDate = getISTDayKey(new Date(now - 29 * 86400000));
+    const startDate = getISTDayKeyLocal(new Date(now - 29 * 86400000));
     return {
       key,
       label: 'Last 30 Days',
@@ -108,7 +103,7 @@ export function parseDateRange(
     };
   }
   if (key === 'last-90') {
-    const startDate = getISTDayKey(new Date(now - 89 * 86400000));
+    const startDate = getISTDayKeyLocal(new Date(now - 89 * 86400000));
     return {
       key,
       label: 'Last 90 Days',
@@ -143,8 +138,8 @@ export function parseDateRange(
     };
   }
   if (key === 'custom') {
-    const fromStr = cleanStr(rawFrom, 20);
-    const toStr = cleanStr(rawTo, 20);
+    const fromStr = (rawFrom || '').trim();
+    const toStr = (rawTo || '').trim();
     const startMs = fromStr ? istDayStartMs(fromStr) : null;
     const endMs = toStr ? istDayEndMs(toStr) : null;
     if (startMs !== null && endMs !== null && startMs > endMs) {
@@ -175,12 +170,7 @@ export function parseDateRange(
     };
   }
 
-  return {
-    key: 'all',
-    label: 'All Time',
-    startMs: null,
-    endMs: null,
-  };
+  return { key: 'all', label: 'All Time', startMs: null, endMs: null };
 }
 
 export function isDateInRange(value: string | undefined | null, range: ParsedDateRange): boolean {
@@ -241,8 +231,14 @@ export function getMonthsForRange(range: ParsedDateRange): string[] {
   return months.length > 12 ? months.slice(months.length - 12) : months;
 }
 
-export function isInReportRange(iso: string, range: string): boolean {
-  return isDateInRange(iso, parseDateRange(range));
+export function getConvertedLeadIds(activities: ActivityRecord[]): Set<string> {
+  const set = new Set<string>();
+  for (const act of activities) {
+    if (act.relatedType === 'lead' && act.title.startsWith('Lead converted')) {
+      set.add(act.relatedId);
+    }
+  }
+  return set;
 }
 
 function isFormulaLike(text: string): boolean {
@@ -344,16 +340,6 @@ function styleDataRowBorders(row: ExcelJS.Row, rowIndex: number): void {
   });
 }
 
-export function getConvertedLeadIds(activities: ActivityRecord[]): Set<string> {
-  const set = new Set<string>();
-  for (const act of activities) {
-    if (act.relatedType === 'lead' && act.title.startsWith('Lead converted')) {
-      set.add(act.relatedId);
-    }
-  }
-  return set;
-}
-
 export function buildLeadsSheet(
   wb: ExcelJS.Workbook,
   rows: LeadRecord[],
@@ -363,7 +349,6 @@ export function buildLeadsSheet(
   const sheet = wb.addWorksheet('Leads');
   const headers = [
     'Lead ID',
-    'External ID',
     'Name',
     'Company',
     'Role',
@@ -386,25 +371,24 @@ export function buildLeadsSheet(
     const row = sheet.addRow([]);
     const isConverted = Boolean(l.convertedAt) || Boolean(l.convertedContactId) || convertedIds.has(l.id);
     setSafeTextCell(row.getCell(1), l.id, true);
-    setSafeTextCell(row.getCell(2), l.externalId || '', true);
-    setSafeTextCell(row.getCell(3), l.name);
-    setSafeTextCell(row.getCell(4), l.company);
-    setSafeTextCell(row.getCell(5), l.role);
-    setSafeTextCell(row.getCell(6), l.phone, true);
-    setSafeTextCell(row.getCell(7), l.email);
-    setSafeTextCell(row.getCell(8), l.location);
-    setSafeTextCell(row.getCell(9), l.sourceLabel || l.source);
-    setSafeTextCell(row.getCell(10), l.status);
-    setSafeTextCell(row.getCell(11), isConverted ? 'Yes' : 'No');
-    setInrCurrencyCell(row.getCell(12), l.value);
-    setSafeTextCell(row.getCell(13), ownerNames[l.ownerId] || l.ownerId);
-    setSafeTextCell(row.getCell(14), l.notes || '');
-    setISTDateCell(row.getCell(15), l.createdAt, true);
-    setISTDateCell(row.getCell(16), l.updatedAt, true);
+    setSafeTextCell(row.getCell(2), l.name);
+    setSafeTextCell(row.getCell(3), l.company);
+    setSafeTextCell(row.getCell(4), l.role);
+    setSafeTextCell(row.getCell(5), l.phone, true);
+    setSafeTextCell(row.getCell(6), l.email);
+    setSafeTextCell(row.getCell(7), l.location);
+    setSafeTextCell(row.getCell(8), l.sourceLabel || l.source);
+    setSafeTextCell(row.getCell(9), l.status);
+    setSafeTextCell(row.getCell(10), isConverted ? 'Yes' : 'No');
+    setInrCurrencyCell(row.getCell(11), l.value);
+    setSafeTextCell(row.getCell(12), ownerNames[l.ownerId] || l.ownerId);
+    setSafeTextCell(row.getCell(13), l.notes || '');
+    setISTDateCell(row.getCell(14), l.createdAt, true);
+    setISTDateCell(row.getCell(15), l.updatedAt, true);
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 18, 22, 24, 18, 18, 26, 18, 18, 14, 12, 20, 20, 32, 20, 20].forEach((w, i) => {
+  [16, 22, 26, 20, 18, 26, 18, 18, 14, 12, 20, 20, 34, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -449,7 +433,7 @@ export function buildContactsSheet(
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 22, 24, 20, 26, 18, 18, 18, 14, 20, 20, 20].forEach((w, i) => {
+  [16, 22, 26, 22, 26, 18, 18, 18, 14, 20, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -495,7 +479,7 @@ export function buildCompaniesSheet(
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 26, 18, 14, 12, 22, 18, 28, 20, 20, 20].forEach((w, i) => {
+  [16, 26, 22, 14, 12, 22, 18, 28, 20, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -534,7 +518,7 @@ export function buildDealsSheet(
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 28, 24, 14, 20, 16, 20, 20, 20].forEach((w, i) => {
+  [16, 30, 26, 14, 20, 16, 20, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -571,7 +555,7 @@ export function buildTasksSheet(
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 34, 14, 22, 24, 20, 20, 20].forEach((w, i) => {
+  [16, 36, 14, 22, 28, 20, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -608,7 +592,7 @@ export function buildActivitiesSheet(
     styleDataRowBorders(row, idx + 2);
   });
 
-  [16, 14, 28, 40, 14, 24, 20, 20].forEach((w, i) => {
+  [16, 14, 28, 42, 14, 26, 20, 20].forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
   });
 }
@@ -616,7 +600,7 @@ export function buildActivitiesSheet(
 export function buildSummarySheet(
   wb: ExcelJS.Workbook,
   params: {
-    user: StoredUser;
+    user: UserRecord;
     range: ParsedDateRange;
     leads: LeadRecord[];
     contacts: ContactRecord[];
@@ -633,7 +617,7 @@ export function buildSummarySheet(
 
   sheet.mergeCells('A1:D1');
   const titleCell = sheet.getCell('A1');
-  titleCell.value = 'Meridian CRM — Executive Summary Report';
+  titleCell.value = 'Meridian CRM — Demo Summary Report';
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0037B0' } };
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -642,8 +626,8 @@ export function buildSummarySheet(
   const nowStr = new Date().toISOString();
   const metaRows: Array<[string, string | Date]> = [
     ['Generated At (IST)', toExcelISTDate(nowStr, false) || nowStr],
-    ['Generated By', `${user.name} (${user.role})`],
-    ['Access Scope', user.role === 'Sales' ? 'Owned Records Only' : 'All Workspace Records'],
+    ['Generated By', `${user.name} (Demo)`],
+    ['Dataset', 'Demo data (browser localStorage)'],
     ['Date Range', range.label],
     ['Currency / Timezone', 'INR (₹) / Asia/Kolkata (IST)'],
   ];
@@ -692,7 +676,7 @@ export function buildSummarySheet(
     { label: 'Won Deals', value: wonDeals.length, format: 'int', note: 'Closed-won deals', mod: 'Deals' },
     { label: 'Won Revenue (INR)', value: wonRevenue, format: 'inr', note: 'Total value of Won deals', mod: 'Deals' },
     { label: 'Lost Deals', value: lostDeals.length, format: 'int', note: 'Closed-lost deals', mod: 'Deals' },
-    { label: 'Contacts', value: contacts.length, format: 'int', note: 'Active CRM contacts', mod: 'Contacts' },
+    { label: 'Contacts', value: contacts.length, format: 'int', note: 'Demo CRM contacts', mod: 'Contacts' },
     { label: 'Companies', value: companies.length, format: 'int', note: 'Account records', mod: 'Companies' },
     { label: 'Open Tasks', value: openTasksCount, format: 'int', note: `${tasks.length} total tasks`, mod: 'Tasks' },
     { label: 'Activities Logged', value: activities.length, format: 'int', note: 'Calls, emails, meetings, notes & stage changes', mod: 'Activities' },
@@ -787,18 +771,22 @@ export function buildSummarySheet(
   sheet.getColumn(4).width = 18;
 }
 
-export async function sendWorkbook(
-  res: Response,
+export async function downloadWorkbookInBrowser(
   wb: ExcelJS.Workbook,
   filename: string
 ): Promise<void> {
   const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   const buffer = await wb.xlsx.writeBuffer();
-  res.setHeader(
-    'Content-Type',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-  );
-  res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.send(Buffer.from(buffer));
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = safeName;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
