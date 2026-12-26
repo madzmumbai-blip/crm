@@ -1,13 +1,22 @@
+import netlify from '@netlify/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
   return {
     base: '/',
     plugins: [
+      ...(command === 'serve'
+        ? [
+            netlify({
+              edgeFunctions: {enabled: false},
+              database: {enabled: false},
+            }),
+          ]
+        : []),
       react(),
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
