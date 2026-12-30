@@ -1,7 +1,85 @@
 import crypto from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
-import type { UserRecord } from '../src/types/crm';
-import { handleIntegrationRoute } from '../server/integrations';
+import type { UserRecord } from '../src/types/crm.js';
+import {
+  handleIntegrationRoute,
+  handleVercelLeadContactIngest,
+  listApiRequestLogs,
+} from '../server/integrations.js';
+
+const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
+
+const ADMIN_USER: UserRecord = {
+  id: 'usr_admin',
+  ownerId: 'usr_admin',
+  name: 'Workspace Admin',
+  email: 'admin@meridian.local',
+  role: 'Admin',
+  approved: true,
+  title: 'Administrator',
+  activated: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function safeEqualString(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+function toBase64Url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+function fromBase64Url(input: string): Buffer {
+  const padLen = (4 - (input.length % 4)) % 4;
+  const normalized = input.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(padLen);
+  return Buffer.from(normalized, 'base64');
+}
+
+function maskSecret(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.length <= 8) return '••••••••';
+  return `${trimmed.slice(0, 4)}••••••••${trimmed.slice(-4)}`;
+}
+
+function createSessionToken(user: UserRecord): { token: string; expiresAt: string } | null {
+  const secret = (process.env.SESSION_SECRET || '').trim();
+  if (!secret) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expSec = nowSec + SESSION_TTL_SECONDS;
+  const payload = {
+    sub: user.id,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+    iat: nowSec,
+    exp: expSec,
+    jti: crypto.randomBytes(12).toString('hex'),
+  };
+  const payloadB64 = toBase64Url(JSON.stringify(payload));
+  const sig = crypto.createHmac('sha256', secret).update(payloadB64).digest();
+  return {
+    token: `${payloadB64}.${toBase64Url(sig)}`,
+    expiresAt: new Date(expSec * 1000).toISOString(),
+  };
+}
 
 function verifySessionBearer(req: Request): UserRecord | null {
   const secret = (process.env.SESSION_SECRET || '').trim();
@@ -13,11 +91,11 @@ function verifySessionBearer(req: Request): UserRecord | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return null;
   const expected = crypto.createHmac('sha256', secret).update(payloadB64).digest();
-  const normalizedSig = sigB64.replace(/-/g, '+').replace(/_/g, '/');
   let provided: Buffer;
   try {
-    provided = Buffer.from(normalizedSig, 'base64');
+    provided = fromBase64Url(sigB64);
   } catch {
     return null;
   }
@@ -25,8 +103,7 @@ function verifySessionBearer(req: Request): UserRecord | null {
     return null;
   }
   try {
-    const normalizedPayload = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
-    const parsed = JSON.parse(Buffer.from(normalizedPayload, 'base64').toString('utf8')) as {
+    const parsed = JSON.parse(fromBase64Url(payloadB64).toString('utf8')) as {
       sub?: string;
       name?: string;
       email?: string;
@@ -35,25 +112,35 @@ function verifySessionBearer(req: Request): UserRecord | null {
     };
     if (!parsed.exp || parsed.exp <= Math.floor(Date.now() / 1000)) return null;
     return {
-      id: parsed.sub || 'usr_admin',
-      ownerId: parsed.sub || 'usr_admin',
-      name: parsed.name || 'Workspace Admin',
-      email: parsed.email || 'admin@meridian.local',
+      ...ADMIN_USER,
+      id: parsed.sub || ADMIN_USER.id,
+      ownerId: parsed.sub || ADMIN_USER.ownerId,
+      name: parsed.name || ADMIN_USER.name,
+      email: parsed.email || ADMIN_USER.email,
       role: parsed.role === 'Manager' || parsed.role === 'Sales' ? parsed.role : 'Admin',
-      approved: true,
-      title: 'Administrator',
-      activated: true,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
     };
   } catch {
     return null;
   }
 }
 
+async function readJsonBody(
+  req: Request
+): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {
+  const text = await req.text();
+  if (!text.trim()) return { ok: true, data: {} };
+  try {
+    return { ok: true, data: JSON.parse(text) };
+  } catch {
+    return { ok: false, error: 'Invalid JSON body.' };
+  }
+}
+
 async function nodeReqToWebRequest(req: IncomingMessage): Promise<Request> {
-  const proto = (req.headers['x-forwarded-proto'] as string) || 'https';
-  const host = (req.headers['x-forwarded-host'] as string) || req.headers.host || 'localhost';
+  const rawProto = String(req.headers['x-forwarded-proto'] || 'https');
+  const proto = rawProto.split(',')[0].trim() || 'https';
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost');
+  const host = rawHost.split(',')[0].trim() || 'localhost';
   const url = `${proto}://${host}${req.url || '/'}`;
   const method = (req.method || 'GET').toUpperCase();
 
@@ -78,25 +165,160 @@ async function nodeReqToWebRequest(req: IncomingMessage): Promise<Request> {
   return new Request(url, { method, headers, body });
 }
 
+async function routeRequest(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  const method = req.method.toUpperCase();
+  const legacyApiKey = (process.env.LEADS_API_KEY || '').trim();
+  const adminPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+
+  if (method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        Allow: 'GET, POST, PATCH, DELETE, OPTIONS',
+      },
+    });
+  }
+
+  // ---- PUBLIC AUTH ROUTES ----
+  if (pathname === '/api/auth/status' && method === 'GET') {
+    return jsonResponse({
+      configured: Boolean(adminPasscode),
+      apiKeyConfigured: Boolean(legacyApiKey),
+      currency: 'INR',
+      timezone: 'Asia/Kolkata',
+    });
+  }
+
+  if (pathname === '/api/auth/login' && method === 'POST') {
+    if (!adminPasscode) {
+      return jsonResponse(
+        {
+          error:
+            'ADMIN_PASSCODE is not configured on the server. Set it in Vercel Environment Variables to enable sign-in.',
+        },
+        503
+      );
+    }
+    const parsed = await readJsonBody(req);
+    if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400);
+    const body = (parsed.data || {}) as Record<string, unknown>;
+    const candidate = String(body.password ?? body.passcode ?? '');
+    if (!candidate || !safeEqualString(candidate, adminPasscode)) {
+      return jsonResponse({ error: 'Invalid passcode.' }, 401);
+    }
+    const session = createSessionToken(ADMIN_USER);
+    if (!session) {
+      return jsonResponse(
+        {
+          error:
+            'SESSION_SECRET is not configured on the server. Set it in Vercel Environment Variables to enable sign-in.',
+        },
+        503
+      );
+    }
+    return jsonResponse({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      user: ADMIN_USER,
+    });
+  }
+
+  if (pathname === '/api/auth/logout' && method === 'POST') {
+    return jsonResponse({ ok: true });
+  }
+
+  // ---- API KEY PROTECTED v1 INGESTION ROUTES ----
+  if ((pathname === '/api/v1/leads' || pathname === '/api/v1/contacts') && method === 'POST') {
+    return handleVercelLeadContactIngest(req, pathname, legacyApiKey || undefined);
+  }
+
+  // ---- PUBLIC HEALTH, ENQUIRIES & SIGNED WEBHOOK RECEIVER ----
+  if (
+    (pathname === '/api/integrations/health' && method === 'GET') ||
+    (pathname === '/api/v1/enquiries' && method === 'POST') ||
+    pathname.startsWith('/api/webhooks/')
+  ) {
+    const sessionUser =
+      pathname === '/api/integrations/health' ? verifySessionBearer(req) : null;
+    const intRes = await handleIntegrationRoute(req, {
+      runtime: 'vercel',
+      sessionUser,
+      legacyApiKeyConfigured: Boolean(legacyApiKey),
+      legacyApiKeyValue: legacyApiKey || undefined,
+    });
+    if (intRes) return intRes;
+  }
+
+  // ---- AUTHENTICATED SESSION GATE ----
+  const sessionUser = verifySessionBearer(req);
+  if (!sessionUser) {
+    return jsonResponse({ error: 'Authentication required. Please sign in.' }, 401);
+  }
+
+  if (pathname === '/api/auth/me' && method === 'GET') {
+    return jsonResponse({ user: sessionUser });
+  }
+
+  if (pathname === '/api/owners' && method === 'GET') {
+    return jsonResponse({
+      owners: [{ id: ADMIN_USER.id, name: ADMIN_USER.name, role: ADMIN_USER.role }],
+    });
+  }
+
+  if (pathname === '/api/api-logs' && method === 'GET') {
+    const items = await listApiRequestLogs(200);
+    return jsonResponse({
+      items,
+      apiKeyConfigured: Boolean(legacyApiKey),
+      apiKeySource: legacyApiKey ? 'env' : 'none',
+    });
+  }
+
+  if (pathname === '/api/settings/api-key' && method === 'GET') {
+    if (sessionUser.role !== 'Admin') {
+      return jsonResponse({ error: 'Admin access required to view the API key.' }, 403);
+    }
+    if (!legacyApiKey) {
+      return jsonResponse(
+        {
+          error:
+            'LEADS_API_KEY is not configured on the server. Set it in Vercel Environment Variables or create a scoped API key in API & Webhooks.',
+        },
+        503
+      );
+    }
+    return jsonResponse({
+      apiKey: legacyApiKey,
+      maskedKey: maskSecret(legacyApiKey),
+      source: 'env',
+      updatedAt: null,
+      canRegenerate: false,
+      sessionSecretSource: 'env',
+    });
+  }
+
+  if (pathname.startsWith('/api/integrations/')) {
+    const intRes = await handleIntegrationRoute(req, {
+      runtime: 'vercel',
+      sessionUser,
+      legacyApiKeyConfigured: Boolean(legacyApiKey),
+      legacyApiKeyValue: legacyApiKey || undefined,
+    });
+    if (intRes) return intRes;
+  }
+
+  return jsonResponse({ error: `API route not found: ${method} ${pathname}` }, 404);
+}
+
 export default async function handler(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
   try {
     const webReq = await nodeReqToWebRequest(req);
-    const sessionUser = verifySessionBearer(webReq);
-    const response = await handleIntegrationRoute(webReq, {
-      runtime: 'vercel',
-      sessionUser,
-      legacyApiKeyConfigured: Boolean((process.env.LEADS_API_KEY || '').trim()),
-    });
-
-    if (!response) {
-      res.statusCode = 404;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ error: 'API route not found.' }));
-      return;
-    }
+    const response = await routeRequest(webReq);
 
     res.statusCode = response.status;
     response.headers.forEach((value, key) => {

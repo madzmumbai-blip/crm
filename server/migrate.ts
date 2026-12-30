@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import type { PoolClient } from 'pg';
-import { isDatabaseConfigured, withTransaction } from './db';
+import { isDatabaseConfigured, withTransaction } from './db.js';
 
 export const EXPECTED_SCHEMA_TABLES = [
   'crm_users',

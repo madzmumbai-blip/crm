@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import type { PoolClient } from 'pg';
-import type { LeadSource, UserRecord } from '../src/types/crm';
+import type { LeadSource, UserRecord } from '../src/types/crm.js';
 import {
   constantTimeEqualHexOrUtf8,
   decryptSecret,
@@ -10,9 +10,9 @@ import {
   hashApiKey,
   isEncryptionKeyConfigured,
   verifyWebhookSignature,
-} from './crypto';
-import { checkDatabaseHealth, isDatabaseConfigured, query, withTransaction } from './db';
-import { runSchemaMigration } from './migrate';
+} from './crypto.js';
+import { checkDatabaseHealth, isDatabaseConfigured, query, withTransaction } from './db.js';
+import { runSchemaMigration } from './migrate.js';
 
 const ALLOWED_MODULES = new Set(['Leads', 'Contacts', 'Enquiries', 'Deals', 'Tasks']);
 const ALLOWED_TRANSFORMS = new Set([
@@ -1502,4 +1502,272 @@ export async function handleIntegrationRoute(
   }
 
   return json({ error: `Integration route not found: ${method} ${pathname}` }, 404);
+}
+
+function normalizeIngestKey(key: string): string {
+  return key.trim().toLowerCase().replace(/[\s-]+/g, '_');
+}
+
+function pickAlias(record: Map<string, string>, aliases: string[]): string {
+  for (const a of aliases) {
+    const val = record.get(normalizeIngestKey(a));
+    if (val) return val;
+  }
+  return '';
+}
+
+function mapRawRecordToFields(
+  raw: Record<string, unknown>,
+  targetModule: 'Leads' | 'Contacts'
+): { fields: Record<string, string>; recognized: number } {
+  const flat = new Map<string, string>();
+  let recognized = 0;
+
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === null || v === undefined) continue;
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+      const str = String(v).trim();
+      if (str) flat.set(normalizeIngestKey(k), str);
+    }
+  }
+
+  const firstName = pickAlias(flat, ['first_name', 'firstname', 'given_name']);
+  const lastName = pickAlias(flat, ['last_name', 'lastname', 'surname', 'family_name']);
+  const fullName =
+    pickAlias(flat, ['name', 'full_name', 'fullname', 'contact_name']) ||
+    [firstName, lastName].filter(Boolean).join(' ').trim();
+  const externalId = pickAlias(flat, ['externalid', 'external_id', 'ext_id', 'ref_id', 'reference_id']);
+  const phone = pickAlias(flat, ['phone', 'mobile', 'phone_number', 'contact_number', 'telephone']);
+  const email = pickAlias(flat, ['email', 'email_address', 'mail']).toLowerCase();
+  const company = pickAlias(flat, ['company', 'company_name', 'companyname', 'organization', 'org']);
+  const role = pickAlias(flat, ['role', 'title', 'job_title', 'designation']);
+  const location = pickAlias(flat, ['location', 'city', 'region']);
+  const source = pickAlias(flat, ['source', 'lead_source', 'utm_source']);
+  const status = pickAlias(flat, ['status', 'lead_status']);
+  const value = pickAlias(flat, ['value', 'deal_value', 'estimated_value', 'amount']);
+  const notes = pickAlias(flat, ['notes', 'note', 'message', 'comments']);
+
+  const fields: Record<string, string> = {};
+  if (externalId) {
+    fields.externalId = externalId;
+    recognized += 1;
+  }
+  if (fullName) {
+    fields.name = fullName;
+    recognized += 1;
+  }
+  if (phone) {
+    fields.phone = phone;
+    recognized += 1;
+  }
+  if (email) {
+    fields.email = email;
+    recognized += 1;
+  }
+  if (company) {
+    fields[targetModule === 'Leads' ? 'company' : 'companyName'] = company;
+    recognized += 1;
+  }
+  if (role) {
+    fields.role = role;
+    recognized += 1;
+  }
+  if (location) {
+    fields.location = location;
+    recognized += 1;
+  }
+  if (source) {
+    fields.source = source;
+    recognized += 1;
+  }
+  if (status) {
+    fields.status = status;
+    recognized += 1;
+  }
+  if (value) {
+    fields.value = value;
+    recognized += 1;
+  }
+  if (notes) {
+    fields.notes = notes;
+    recognized += 1;
+  }
+
+  return { fields, recognized };
+}
+
+/**
+ * Handles POST /api/v1/leads and POST /api/v1/contacts against PostgreSQL for
+ * Vercel serverless deployments (Netlify keeps its existing Blobs handlers).
+ */
+export async function handleVercelLeadContactIngest(
+  req: Request,
+  pathname: '/api/v1/leads' | '/api/v1/contacts',
+  legacyApiKeyValue?: string
+): Promise<Response> {
+  const startMs = Date.now();
+  const requestId = makeId('req');
+  const isLeads = pathname === '/api/v1/leads';
+  const targetModule: 'Leads' | 'Contacts' = isLeads ? 'Leads' : 'Contacts';
+  const requiredScope = isLeads ? 'leads:write' : 'contacts:write';
+
+  const authCheck = await authenticateApiKeyWithScope(req, requiredScope, legacyApiKeyValue);
+  if (!authCheck.ok) {
+    return json({ error: authCheck.error, requestId }, authCheck.status);
+  }
+
+  const dbErr = await ensureDbReadyResponse(false);
+  if (dbErr) return dbErr;
+
+  const bodyRead = await readBoundedText(req);
+  if (!bodyRead.ok) return json({ error: bodyRead.error, requestId }, bodyRead.status);
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(bodyRead.text);
+  } catch {
+    return json({ error: 'Request body must be valid JSON.', requestId }, 400);
+  }
+
+  const rawItems: unknown[] = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === 'object'
+    ? [payload]
+    : [];
+
+  if (rawItems.length === 0) {
+    return json({ error: 'Provide a JSON object or non-empty array of records.', requestId }, 400);
+  }
+  if (rawItems.length > 500) {
+    return json({ error: 'Maximum batch size is 500 records per request.', requestId }, 400);
+  }
+
+  const createdIds: string[] = [];
+  const updatedIds: string[] = [];
+  const rejected: Array<{ index: number; error: string }> = [];
+
+  await withTransaction(async (client) => {
+    for (let i = 0; i < rawItems.length; i += 1) {
+      const item = rawItems[i];
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        rejected.push({ index: i, error: 'Record must be a JSON object.' });
+        continue;
+      }
+      const mapped = mapRawRecordToFields(item as Record<string, unknown>, targetModule);
+      if (mapped.recognized === 0) {
+        rejected.push({ index: i, error: 'No recognised CRM fields found in record.' });
+        continue;
+      }
+      if (mapped.fields.email && !EMAIL_RE.test(mapped.fields.email)) {
+        rejected.push({ index: i, error: 'Invalid email address.' });
+        continue;
+      }
+      const saved = await upsertRecordFromMappedFields(client, targetModule, mapped.fields);
+      if (saved.action === 'created') createdIds.push(saved.id);
+      else updatedIds.push(saved.id);
+    }
+  });
+
+  const summary = {
+    total: rawItems.length,
+    created: createdIds.length,
+    updated: updatedIds.length,
+    rejected: rejected.length,
+  };
+
+  await query(
+    `INSERT INTO api_request_logs (
+       id, request_id, method, endpoint, status, latency_ms, actor, channel, api_key_id,
+       total_count, created_count, updated_count, rejected_count, created_ids, updated_ids
+     ) VALUES ($1,$2,'POST',$3,200,$4,$5,'v1-api',$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb)`,
+    [
+      makeId('log'),
+      requestId,
+      pathname,
+      Date.now() - startMs,
+      authCheck.actor,
+      authCheck.apiKeyId,
+      summary.total,
+      summary.created,
+      summary.updated,
+      summary.rejected,
+      JSON.stringify(createdIds),
+      JSON.stringify(updatedIds),
+    ]
+  ).catch(() => {});
+
+  return json(
+    {
+      summary,
+      createdCount: createdIds.length,
+      updatedCount: updatedIds.length,
+      rejectedCount: rejected.length,
+      createdIds,
+      updatedIds,
+      rejected,
+    },
+    200
+  );
+}
+
+export async function listApiRequestLogs(limit = 200): Promise<
+  Array<{
+    id: string;
+    timestamp: string;
+    method: string;
+    endpoint: string;
+    status: number;
+    latencyMs: number;
+    actor: string;
+    channel: string;
+    totalCount?: number;
+    createdCount?: number;
+    updatedCount?: number;
+    rejectedCount?: number;
+    errorSummary?: string;
+  }>
+> {
+  if (!isDatabaseConfigured()) return [];
+  const health = await checkDatabaseHealth();
+  if (!health.connected || !health.schemaReady) return [];
+
+  const safeLimit = Math.min(Math.max(1, limit), 200);
+  const res = await query<{
+    id: string;
+    timestamp: string;
+    method: string;
+    endpoint: string;
+    status: number;
+    latency_ms: number;
+    actor: string;
+    channel: string;
+    total_count: number | null;
+    created_count: number | null;
+    updated_count: number | null;
+    rejected_count: number | null;
+    error_summary: string | null;
+  }>(
+    `SELECT id, timestamp, method, endpoint, status, latency_ms, actor, channel,
+            total_count, created_count, updated_count, rejected_count, error_summary
+     FROM api_request_logs
+     ORDER BY timestamp DESC
+     LIMIT $1`,
+    [safeLimit]
+  );
+
+  return res.rows.map((r) => ({
+    id: r.id,
+    timestamp: r.timestamp,
+    method: r.method,
+    endpoint: r.endpoint,
+    status: r.status,
+    latencyMs: r.latency_ms,
+    actor: r.actor,
+    channel: r.channel,
+    ...(r.total_count !== null ? { totalCount: r.total_count } : {}),
+    ...(r.created_count !== null ? { createdCount: r.created_count } : {}),
+    ...(r.updated_count !== null ? { updatedCount: r.updated_count } : {}),
+    ...(r.rejected_count !== null ? { rejectedCount: r.rejected_count } : {}),
+    ...(r.error_summary ? { errorSummary: r.error_summary } : {}),
+  }));
 }
