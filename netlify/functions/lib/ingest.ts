@@ -5,7 +5,7 @@ import type {
   LeadRecord,
   LeadSource,
   LeadStatus,
-} from '../../../src/types/crm';
+} from '../../../src/types/crm.js';
 import {
   ADMIN_USER,
   getAllCompanies,
@@ -13,7 +13,7 @@ import {
   getAllLeads,
   PREFIXES,
   putRecord,
-} from './store';
+} from './store.js';
 
 export const MAX_INGEST_BATCH = 500;
 export const DEFAULT_LEAD_NAME = 'Unnamed Lead';

@@ -6,6 +6,12 @@ import {
   handleVercelLeadContactIngest,
   listApiRequestLogs,
 } from '../server/integrations.js';
+import { checkDatabaseHealth } from '../server/db.js';
+import { postgresCrmStore } from '../server/crmStore.js';
+import { handleApiRequest } from '../netlify/functions/api.js';
+import { setStoreOverrideForTest } from '../netlify/functions/lib/store.js';
+
+setStoreOverrideForTest(postgresCrmStore);
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 
@@ -309,7 +315,38 @@ async function routeRequest(req: Request): Promise<Response> {
     if (intRes) return intRes;
   }
 
-  return jsonResponse({ error: `API route not found: ${method} ${pathname}` }, 404);
+  // ---- CRM ROUTES (dashboard, search, reports, leads, contacts, companies, deals, tasks, activities, export) ----
+  const db = await checkDatabaseHealth();
+  if (!db.configured) {
+    return jsonResponse(
+      {
+        code: 'DATABASE_NOT_CONFIGURED',
+        error:
+          'Render PostgreSQL is not configured. Set DATABASE_URL in Vercel Environment Variables to load CRM data.',
+      },
+      503
+    );
+  }
+  if (!db.connected) {
+    return jsonResponse(
+      {
+        code: 'DATABASE_UNREACHABLE',
+        error: 'Unable to reach PostgreSQL. Verify DATABASE_URL and TLS settings.',
+      },
+      503
+    );
+  }
+  if (!db.schemaReady) {
+    return jsonResponse(
+      {
+        code: 'SCHEMA_NOT_INITIALIZED',
+        error: `Database schema is incomplete. Run npm run db:migrate to apply db/schema.sql (missing: ${db.missingTables.join(', ')}).`,
+      },
+      503
+    );
+  }
+
+  return handleApiRequest(req);
 }
 
 export default async function handler(

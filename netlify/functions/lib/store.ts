@@ -8,7 +8,7 @@ import type {
   LeadRecord,
   TaskRecord,
   UserRecord,
-} from '../../../src/types/crm';
+} from '../../../src/types/crm.js';
 
 export const STORE_NAME = 'meridian-crm';
 
@@ -45,6 +45,7 @@ export interface BlobStoreLike {
   setJSON(key: string, value: unknown): Promise<unknown>;
   delete(key: string): Promise<void>;
   list(options?: { prefix?: string; cursor?: string }): Promise<BlobListResult>;
+  listAll?(prefix: string): Promise<unknown[]>;
 }
 
 let customStoreOverride: BlobStoreLike | null = null;
@@ -102,6 +103,10 @@ export async function listKeys(prefix: string): Promise<string[]> {
 
 export async function listRecords<T>(prefix: string): Promise<T[]> {
   const store = getCrmStore();
+  if (typeof store.listAll === 'function') {
+    const items = await store.listAll(prefix);
+    return items.filter((item): item is T => Boolean(item && typeof item === 'object'));
+  }
   const keys = await listKeys(prefix);
   if (keys.length === 0) return [];
 

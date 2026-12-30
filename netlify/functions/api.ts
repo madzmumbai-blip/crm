@@ -20,21 +20,21 @@ import {
   type SearchResultItem,
   type TaskRecord,
   type TaskStatus,
-} from '../../src/types/crm';
-import { handleIntegrationRoute } from '../../server/integrations';
+} from '../../src/types/crm.js';
+import { handleIntegrationRoute } from '../../server/integrations.js';
 import {
   createSessionToken,
   isAdminPasscodeConfigured,
   requireSession,
   verifyAdminPasscode,
   verifyLeadsApiKey,
-} from './lib/auth';
+} from './lib/auth.js';
 import {
   getLeadsApiKeyInfo,
   getSessionSecretInfo,
   maskSecret,
   regenerateLeadsApiKey,
-} from './lib/secrets';
+} from './lib/secrets.js';
 import {
   buildActivitiesSheet,
   buildCompaniesSheet,
@@ -52,8 +52,8 @@ import {
   isDateInRange,
   parseDateRange,
   workbookToResponse,
-} from './lib/excel';
-import { extractBatch, ingestContacts, ingestLeads, normalizePhoneDigits } from './lib/ingest';
+} from './lib/excel.js';
+import { extractBatch, ingestContacts, ingestLeads, normalizePhoneDigits } from './lib/ingest.js';
 import {
   ADMIN_USER,
   appendApiLog,
@@ -69,7 +69,7 @@ import {
   getRecord,
   PREFIXES,
   putRecord,
-} from './lib/store';
+} from './lib/store.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_ACTIVITY_TYPES: ActivityType[] = ['call', 'email', 'meeting', 'note', 'stage_change'];

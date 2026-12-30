@@ -9,7 +9,7 @@ import type {
   LeadSource,
   TaskRecord,
   UserRecord,
-} from '../../../src/types/crm';
+} from '../../../src/types/crm.js';
 
 export type DateRangeKey = 'all' | 'last-30' | 'last-90' | 'this-quarter' | 'ytd' | 'custom';
 

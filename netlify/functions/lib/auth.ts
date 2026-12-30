@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import type { UserRecord } from '../../../src/types/crm';
-import { getLeadsApiKeyInfo, getSessionSecretInfo } from './secrets';
-import { ADMIN_USER } from './store';
+import type { UserRecord } from '../../../src/types/crm.js';
+import { getLeadsApiKeyInfo, getSessionSecretInfo } from './secrets.js';
+import { ADMIN_USER } from './store.js';
 
 const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 
