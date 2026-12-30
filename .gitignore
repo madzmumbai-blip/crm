@@ -10,3 +10,6 @@ data/
 
 # Local Netlify folder
 .netlify
+
+# Live CRM data migration backups
+migration-exports/

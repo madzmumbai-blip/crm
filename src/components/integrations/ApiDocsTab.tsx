@@ -31,7 +31,7 @@ export function ApiDocsTab() {
         </div>
         {API_DOC_SPECS.map((item) => {
           const isSelected = item.id === spec.id;
-          const isExisting = item.availability === 'Existing Backend';
+          const isOperational = item.availability === 'Operational';
           return (
             <button
               key={item.id}
@@ -57,12 +57,12 @@ export function ApiDocsTab() {
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-full font-body text-[10px] font-semibold whitespace-nowrap ${
-                    isExisting
+                    isOperational
                       ? 'bg-success-container text-on-success-container'
-                      : 'bg-warning-container text-on-warning-container'
+                      : 'bg-light-surface-container text-light-on-surface-variant'
                   }`}
                 >
-                  {isExisting ? 'Existing' : 'Planned'}
+                  {isOperational ? 'Operational' : 'PostgreSQL'}
                 </span>
               </div>
             </button>
@@ -85,9 +85,9 @@ export function ApiDocsTab() {
               </div>
               <span
                 className={`px-2.5 py-0.5 rounded-full font-body text-[11px] font-semibold whitespace-nowrap ${
-                  spec.availability === 'Existing Backend'
+                  spec.availability === 'Operational'
                     ? 'bg-success-container text-on-success-container'
-                    : 'bg-warning-container text-on-warning-container'
+                    : 'bg-light-surface-container text-light-on-surface-variant'
                 }`}
               >
                 {spec.availability}

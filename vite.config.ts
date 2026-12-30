@@ -6,6 +6,12 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(({command}) => {
+  if (command === 'serve') {
+    // Keep Vite preview strictly on local Netlify Functions/Blobs emulation;
+    // remote NETLIFY_SITE_ID (especially a site URL) causes @netlify/config to 404.
+    delete process.env.NETLIFY_SITE_ID;
+    delete process.env.NETLIFY_AUTH_TOKEN;
+  }
   return {
     base: '/',
     plugins: [

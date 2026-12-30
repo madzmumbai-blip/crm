@@ -1,9 +1,10 @@
 import {
   Check,
   Copy,
+  Database,
   Edit3,
   History,
-  Info,
+  KeyRound,
   Plus,
   Trash2,
   Webhook,
@@ -12,22 +13,28 @@ import { useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { EmptyState } from '../EmptyState';
 import { Modal } from '../Modal';
+import { apiRequest } from '../../lib/api';
 import { formatISTDateTime } from '../../lib/format';
+import type { UserRecord } from '../../types/crm';
 import {
   FIELD_TRANSFORMS,
   MODULE_CRM_FIELDS,
   WEBHOOK_MODULES,
   type FieldMappingRow,
   type FieldTransform,
+  type IntegrationHealthResponse,
   type WebhookEndpointConfig,
   type WebhookEventRecord,
   type WebhookTargetModule,
 } from '../../types/integrations';
 
 interface WebhookConfigTabProps {
+  user: UserRecord;
+  health: IntegrationHealthResponse | null;
   webhooks: WebhookEndpointConfig[];
-  onChangeWebhooks: (next: WebhookEndpointConfig[]) => void;
   webhookEvents: WebhookEventRecord[];
+  loading: boolean;
+  onRefresh: () => Promise<void>;
 }
 
 function makeSlug(raw: string): string {
@@ -45,20 +52,38 @@ function makeId(prefix: string): string {
 }
 
 export function WebhookConfigTab({
+  user,
+  health,
   webhooks,
-  onChangeWebhooks,
   webhookEvents,
+  loading,
+  onRefresh,
 }: WebhookConfigTabProps) {
+  const isAdmin = user.role === 'Admin';
+  const operational = Boolean(health?.features?.webhooksOperational);
   const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://<your-domain>';
+    typeof window !== 'undefined' ? window.location.origin : '';
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [migrating, setMigrating] = useState(false);
+
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WebhookEndpointConfig | null>(null);
-  const [showSchemaPreview, setShowSchemaPreview] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  // Draft form state
+  // One-time signing secret reveal modal (held strictly in memory until closed)
+  const [revealedSecret, setRevealedSecret] = useState<{
+    label: string;
+    value: string;
+    copied: boolean;
+  } | null>(null);
+
+  // Form state
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [sourceSystem, setSourceSystem] = useState('');
@@ -68,8 +93,8 @@ export function WebhookConfigTab({
   const [fieldMappings, setFieldMappings] = useState<FieldMappingRow[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
-  function handleCopyUrl(url: string, id: string) {
-    navigator.clipboard?.writeText(url).catch(() => {});
+  function handleCopy(text: string, id: string) {
+    navigator.clipboard?.writeText(text).catch(() => {});
     setCopiedId(id);
     setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600);
   }
@@ -85,7 +110,7 @@ export function WebhookConfigTab({
     setFieldMappings([
       {
         id: makeId('fm'),
-        sourceField: 'full_name',
+        sourceField: 'data.full_name',
         targetField: MODULE_CRM_FIELDS.Leads[1].key,
         transform: 'trim',
         required: true,
@@ -93,7 +118,7 @@ export function WebhookConfigTab({
       },
       {
         id: makeId('fm'),
-        sourceField: 'email',
+        sourceField: 'data.email',
         targetField: MODULE_CRM_FIELDS.Leads[2].key,
         transform: 'lowercase',
         required: false,
@@ -152,63 +177,167 @@ export function WebhookConfigTab({
     setFieldMappings((prev) => prev.filter((r) => r.id !== id));
   }
 
-  function handleSave(e: FormEvent) {
+  async function handleSave(e: FormEvent) {
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setFormError('Enter a name for this webhook configuration.');
+      setFormError('Enter a name for this webhook endpoint.');
       return;
     }
-    const cleanedMappings = fieldMappings.filter(
-      (m) => m.sourceField.trim() && m.targetField.trim()
-    );
-    const nextConfig: WebhookEndpointConfig = {
-      id: editingId || makeId('wh_draft'),
-      name: trimmedName,
-      description: description.trim(),
-      sourceSystem: sourceSystem.trim() || 'External App (Planned)',
-      targetModule,
-      slug: makeSlug(slug || trimmedName),
-      eventType: eventType.trim() || `${targetModule.toLowerCase()}.received`,
-      active: editingId
-        ? Boolean(webhooks.find((w) => w.id === editingId)?.active)
-        : false,
-      updatedAt: new Date().toISOString(),
-      fieldMappings: cleanedMappings,
-    };
+    const cleanedMappings = fieldMappings
+      .filter((m) => m.sourceField.trim() && m.targetField.trim())
+      .map((m) => ({
+        sourceField: m.sourceField.trim(),
+        targetField: m.targetField.trim(),
+        transform: m.transform,
+        required: m.required,
+        fallback: m.fallback,
+      }));
 
-    if (editingId) {
-      onChangeWebhooks(webhooks.map((w) => (w.id === editingId ? nextConfig : w)));
-    } else {
-      onChangeWebhooks([nextConfig, ...webhooks]);
+    setSaving(true);
+    setFormError(null);
+    setActionError(null);
+    try {
+      if (editingId) {
+        await apiRequest(`/api/integrations/webhooks/${encodeURIComponent(editingId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            name: trimmedName,
+            description: description.trim(),
+            sourceSystem: sourceSystem.trim(),
+            targetModule,
+            eventType: eventType.trim(),
+            fieldMappings: cleanedMappings,
+          }),
+        });
+      } else {
+        const res = await apiRequest<{
+          id: string;
+          slug: string;
+          plaintextSigningSecret: string;
+        }>('/api/integrations/webhooks', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: trimmedName,
+            description: description.trim(),
+            sourceSystem: sourceSystem.trim(),
+            targetModule,
+            slug: makeSlug(slug || trimmedName),
+            eventType: eventType.trim(),
+            active: false,
+            fieldMappings: cleanedMappings,
+          }),
+        });
+        setRevealedSecret({
+          label: trimmedName,
+          value: res.plaintextSigningSecret,
+          copied: false,
+        });
+      }
+      setEditorOpen(false);
+      await onRefresh();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to save webhook endpoint.');
+    } finally {
+      setSaving(false);
     }
-    setEditorOpen(false);
   }
 
-  function toggleActive(id: string) {
-    onChangeWebhooks(
-      webhooks.map((w) =>
-        w.id === id ? { ...w, active: !w.active, updatedAt: new Date().toISOString() } : w
-      )
-    );
+  async function handleToggleActive(wh: WebhookEndpointConfig) {
+    setBusyId(wh.id);
+    setActionError(null);
+    try {
+      await apiRequest(`/api/integrations/webhooks/${encodeURIComponent(wh.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: !wh.active }),
+      });
+      await onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update webhook status.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
-  function handleConfirmDelete() {
+  async function handleRotateSecret(wh: WebhookEndpointConfig) {
+    setBusyId(wh.id);
+    setActionError(null);
+    try {
+      const res = await apiRequest<{ plaintextSigningSecret: string }>(
+        `/api/integrations/webhooks/${encodeURIComponent(wh.id)}/rotate-secret`,
+        { method: 'POST' }
+      );
+      setRevealedSecret({
+        label: wh.name,
+        value: res.plaintextSigningSecret,
+        copied: false,
+      });
+      await onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to rotate signing secret.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
     if (!deleteTarget) return;
-    onChangeWebhooks(webhooks.filter((w) => w.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setDeleting(true);
+    setActionError(null);
+    try {
+      await apiRequest(`/api/integrations/webhooks/${encodeURIComponent(deleteTarget.id)}`, {
+        method: 'DELETE',
+      });
+      setDeleteTarget(null);
+      await onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to delete webhook endpoint.');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function handleRunMigration() {
+    setMigrating(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const res = await apiRequest<{
+        ok: boolean;
+        createdTables: string[];
+        existingTables: string[];
+        missingRequiredTables: string[];
+      }>('/api/integrations/db/migrate', { method: 'POST' });
+      const summary = `Database initialized: ${res.createdTables.length} table(s) created, ${res.existingTables.length} already existed.`;
+      if (res.ok) {
+        setActionNotice(summary);
+      } else {
+        setActionError(`${summary} Still missing: ${res.missingRequiredTables.join(', ')}`);
+      }
+      await onRefresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to initialize database schema.');
+    } finally {
+      setMigrating(false);
+    }
   }
 
   const moduleFields = MODULE_CRM_FIELDS[targetModule];
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="px-4 py-3 rounded-[8px] border border-warning/30 bg-warning-container/60 text-on-warning-container flex items-start gap-2.5">
-        <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="font-body text-[13px] leading-[19px]">
-          <strong>UI Preview — Backend Not Connected:</strong> Endpoint URLs, active/inactive toggles, and field mappings below are stored only in current page memory for integration design review. No live webhook listener exists yet.
-        </p>
-      </div>
+      {actionError && (
+        <div role="alert" className="px-4 py-2.5 rounded-[8px] bg-light-error-container text-light-on-error-container font-body text-[13px]">
+          {actionError}
+        </div>
+      )}
+
+      {actionNotice && (
+        <div role="status" className="px-4 py-2.5 rounded-[8px] bg-success-container text-on-success-container font-body text-[13px]">
+          {actionNotice}
+        </div>
+      )}
 
       {/* Configured endpoints */}
       <section className="flex flex-col gap-4">
@@ -218,34 +347,71 @@ export function WebhookConfigTab({
               Incoming Webhook Endpoints
             </h2>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Configure target CRM modules and payload field mappings ahead of backend webhook implementation.
+              Register verified endpoints that transform incoming JSON payloads into CRM records.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreateEditor}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold hover:bg-light-primary-container transition-colors whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Add Webhook Draft</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              disabled={!operational}
+              onClick={openCreateEditor}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold hover:bg-light-primary-container disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Add Webhook</span>
+            </button>
+          )}
         </header>
 
-        {webhooks.length === 0 ? (
+        {!operational && isAdmin && (
+          <div className="px-4 py-3 rounded-[8px] border border-light-outline-variant bg-light-surface-container-low font-body text-[13px] text-light-on-surface-variant flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {!health?.database?.configured
+                ? 'Connect Render PostgreSQL (DATABASE_URL) and set APP_ENCRYPTION_KEY on the server to register and process webhook endpoints.'
+                : !health?.database?.connected
+                ? 'Unable to reach PostgreSQL. Verify DATABASE_URL and TLS settings to enable webhooks.'
+                : !health?.database?.schemaReady
+                ? 'Apply db/schema.sql to PostgreSQL before creating webhook endpoints.'
+                : 'Configure APP_ENCRYPTION_KEY on the server to encrypt webhook signing secrets and activate endpoints.'}
+            </span>
+            {health?.database?.connected && !health?.database?.schemaReady && (
+              <button
+                type="button"
+                disabled={migrating}
+                onClick={handleRunMigration}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[13px] font-semibold hover:bg-light-primary-container disabled:opacity-50 whitespace-nowrap"
+              >
+                <Database className="w-4 h-4" aria-hidden="true" />
+                <span>{migrating ? 'Initializing…' : 'Initialize Database'}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {loading && operational ? (
+          <div className="bg-light-surface border border-light-outline-variant rounded-md p-8 text-center font-body text-[13px] text-light-on-surface-variant">
+            Loading webhook endpoints...
+          </div>
+        ) : webhooks.length === 0 ? (
           <div className="bg-light-surface border border-light-outline-variant rounded-md p-6">
             <EmptyState
               compact
               icon={Webhook}
-              title="No webhook drafts configured"
-              description="Add a draft endpoint to map external JSON payload fields to Leads, Contacts, Enquiries, Deals, or Tasks."
-              actionLabel="Add Webhook Draft"
-              onAction={openCreateEditor}
+              title="No webhooks registered"
+              description={
+                operational
+                  ? 'Add a webhook endpoint to map incoming JSON payloads to Leads, Contacts, Enquiries, Deals, or Tasks.'
+                  : 'Incoming webhook endpoints will appear here once configured by your administrator.'
+              }
+              actionLabel={isAdmin && operational ? 'Add Webhook' : undefined}
+              onAction={isAdmin && operational ? openCreateEditor : undefined}
             />
           </div>
         ) : (
           <div className="flex flex-col gap-4">
             {webhooks.map((wh) => {
               const endpointUrl = `${origin}/api/webhooks/${wh.slug}`;
+              const isBusy = busyId === wh.id;
               return (
                 <article
                   key={wh.id}
@@ -266,11 +432,11 @@ export function WebhookConfigTab({
                         <span
                           className={`px-2.5 py-0.5 rounded-full font-body text-[11px] font-semibold ${
                             wh.active
-                              ? 'bg-warning-container text-on-warning-container'
+                              ? 'bg-success-container text-on-success-container'
                               : 'bg-light-surface-container text-light-on-surface-variant'
                           }`}
                         >
-                          {wh.active ? 'Enabled (Draft · Pending backend)' : 'Inactive (Draft)'}
+                          {wh.active ? 'Active' : 'Inactive'}
                         </span>
                       </div>
                       {wh.description && (
@@ -280,46 +446,60 @@ export function WebhookConfigTab({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <label className="inline-flex items-center gap-2 cursor-pointer select-none px-2.5 py-1.5 rounded-[8px] border border-light-outline-variant hover:bg-light-surface-container-low">
-                        <input
-                          type="checkbox"
-                          checked={wh.active}
-                          onChange={() => toggleActive(wh.id)}
-                          aria-label={`Toggle ${wh.name} active state`}
-                          className="accent-light-primary w-4 h-4"
-                        />
-                        <span className="font-body text-[12px] font-semibold text-light-on-surface">
-                          {wh.active ? 'On' : 'Off'}
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => openEditEditor(wh)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-light-outline-variant font-body text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-container-low"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Edit Mapping</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(wh)}
-                        aria-label={`Delete ${wh.name}`}
-                        className="w-8 h-8 rounded-[8px] border border-light-outline-variant flex items-center justify-center text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container/40"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
+                    {isAdmin && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <label className="inline-flex items-center gap-2 cursor-pointer select-none px-2.5 py-1.5 rounded-[8px] border border-light-outline-variant hover:bg-light-surface-container-low">
+                          <input
+                            type="checkbox"
+                            checked={wh.active}
+                            disabled={isBusy}
+                            onChange={() => handleToggleActive(wh)}
+                            aria-label={`Toggle ${wh.name} active state`}
+                            className="accent-light-primary w-4 h-4"
+                          />
+                          <span className="font-body text-[12px] font-semibold text-light-on-surface">
+                            {wh.active ? 'Active' : 'Paused'}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRotateSecret(wh)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-light-outline-variant font-body text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-50"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Rotate Secret</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => openEditEditor(wh)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-light-outline-variant font-body text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-50"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setDeleteTarget(wh)}
+                          aria-label={`Delete ${wh.name}`}
+                          className="w-8 h-8 rounded-[8px] border border-light-outline-variant flex items-center justify-center text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container/40 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Placeholder endpoint URL */}
+                  {/* Endpoint URL */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex-1 min-w-[240px] px-3 py-2 rounded-[8px] bg-light-surface-container-low border border-light-outline-variant font-mono text-[12px] text-light-on-surface break-all">
                       POST {endpointUrl}
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleCopyUrl(endpointUrl, wh.id)}
+                      onClick={() => handleCopy(endpointUrl, wh.id)}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] border border-light-outline-variant bg-light-surface font-body text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap"
                     >
                       {copiedId === wh.id ? (
@@ -330,13 +510,13 @@ export function WebhookConfigTab({
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Copy URL (Planned)</span>
+                          <span>Copy URL</span>
                         </>
                       )}
                     </button>
                   </div>
 
-                  {/* Field mapping summary */}
+                  {/* Field mappings */}
                   <div className="w-full overflow-x-auto border border-light-outline-variant rounded-[8px]">
                     <table className="w-full text-left border-collapse">
                       <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
@@ -362,7 +542,7 @@ export function WebhookConfigTab({
                         {wh.fieldMappings.length === 0 ? (
                           <tr>
                             <td colSpan={5} className="px-3.5 py-4 text-center text-light-on-surface-variant">
-                              No field mappings defined yet. Click Edit Mapping to add rules.
+                              No field mappings configured.
                             </td>
                           </tr>
                         ) : (
@@ -391,8 +571,11 @@ export function WebhookConfigTab({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 font-body text-[11px] text-light-on-surface-variant">
-                    <span>Source: {wh.sourceSystem}</span>
-                    <span>Draft updated: {formatISTDateTime(wh.updatedAt)}</span>
+                    <span>
+                      Source: {wh.sourceSystem || '—'}
+                      {wh.signingSecretHint ? ` · Signing secret: ${wh.signingSecretHint}` : ''}
+                    </span>
+                    <span>Updated: {formatISTDateTime(wh.updatedAt)}</span>
                   </div>
                 </article>
               );
@@ -401,79 +584,36 @@ export function WebhookConfigTab({
         )}
       </section>
 
-      {/* Webhook event history */}
+      {/* Event History */}
       <section className="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden">
-        <header className="px-5 py-4 border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="font-headline text-[18px] font-semibold text-light-on-surface flex items-center gap-2">
-              <History className="w-4 h-4 text-light-primary" aria-hidden="true" />
-              <span>Webhook Event History</span>
-            </h2>
-            <p className="font-body text-[12px] text-light-on-surface-variant">
-              Tracks incoming delivery status, timestamps, and error responses once the backend receiver is implemented.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowSchemaPreview((v) => !v)}
-            className="px-3 py-1.5 rounded-[8px] border border-light-outline-variant font-body text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-container-low whitespace-nowrap"
-          >
-            {showSchemaPreview ? 'Hide Expected Columns' : 'Preview Delivery Schema'}
-          </button>
+        <header className="px-5 py-4 border-b border-light-outline-variant flex flex-col gap-0.5">
+          <h2 className="font-headline text-[18px] font-semibold text-light-on-surface flex items-center gap-2">
+            <History className="w-4 h-4 text-light-primary" aria-hidden="true" />
+            <span>Webhook Delivery History</span>
+          </h2>
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            Recent incoming webhook deliveries, timestamps, and error messages.
+          </p>
         </header>
 
         {webhookEvents.length === 0 ? (
-          <div className="p-6 flex flex-col gap-4">
+          <div className="p-6">
             <EmptyState
               compact
               icon={History}
-              title="No webhook deliveries yet (backend not connected)"
-              description="This history table is ready for backend wiring. Real delivery statuses, timestamps, and error messages will appear here once incoming webhook processing is deployed."
+              title="No webhook deliveries recorded"
+              description="Delivery statuses and timestamps will appear here once external services call your active endpoints."
             />
-            {showSchemaPreview && (
-              <div className="w-full overflow-x-auto border border-dashed border-light-outline-variant rounded-[8px]">
-                <table className="w-full text-left border-collapse">
-                  <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
-                    <tr>
-                      <th scope="col" className="px-3.5 py-2.5 font-body text-[12px] font-semibold text-light-on-surface-variant">
-                        Timestamp (IST)
-                      </th>
-                      <th scope="col" className="px-3.5 py-2.5 font-body text-[12px] font-semibold text-light-on-surface-variant">
-                        Endpoint / Event
-                      </th>
-                      <th scope="col" className="px-3.5 py-2.5 font-body text-[12px] font-semibold text-light-on-surface-variant">
-                        Delivery Status
-                      </th>
-                      <th scope="col" className="px-3.5 py-2.5 font-body text-[12px] font-semibold text-light-on-surface-variant">
-                        HTTP Status
-                      </th>
-                      <th scope="col" className="px-3.5 py-2.5 font-body text-[12px] font-semibold text-light-on-surface-variant">
-                        Error Message
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="font-body text-[12px] text-light-on-surface-variant italic">
-                      <td className="px-3.5 py-3">ISO timestamp formatted in IST</td>
-                      <td className="px-3.5 py-3">e.g. /api/webhooks/website-leads · lead.submitted</td>
-                      <td className="px-3.5 py-3">Success | Failed | Pending</td>
-                      <td className="px-3.5 py-3 font-mono">200 / 400 / 401 / 500</td>
-                      <td className="px-3.5 py-3">Validation or signature error detail</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant">Timestamp (IST)</th>
-                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant">Endpoint / Event</th>
-                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant">Status</th>
-                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant">Error Message</th>
+                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant whitespace-nowrap">Timestamp (IST)</th>
+                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant whitespace-nowrap">Endpoint / Event</th>
+                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant whitespace-nowrap">Status</th>
+                  <th scope="col" className="px-4 py-3 font-body text-[12px] font-semibold text-light-on-surface-variant whitespace-nowrap">Error Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant text-[13px]">
@@ -482,11 +622,26 @@ export function WebhookConfigTab({
                     <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface-variant whitespace-nowrap">
                       {formatISTDateTime(ev.timestamp)}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface">
+                    <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface whitespace-nowrap">
                       {ev.endpointPath} · {ev.eventType}
                     </td>
-                    <td className="px-4 py-3 font-semibold">{ev.status}</td>
-                    <td className="px-4 py-3 text-light-on-surface-variant">{ev.errorMessage || '—'}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                          ev.status === 'Success'
+                            ? 'bg-success-container text-on-success-container'
+                            : ev.status === 'Failed'
+                            ? 'bg-light-error-container text-light-on-error-container'
+                            : 'bg-info-container text-on-info-container'
+                        }`}
+                      >
+                        {ev.status}
+                        {ev.httpStatus ? ` (${ev.httpStatus})` : ''}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-light-on-surface-variant max-w-xs truncate">
+                      {ev.errorMessage || '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -500,8 +655,8 @@ export function WebhookConfigTab({
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
         variant="drawer"
-        title={editingId ? 'Edit Webhook Draft' : 'New Webhook Draft'}
-        subtitle="UI-only configuration — backend processing is not yet connected."
+        title={editingId ? 'Edit Webhook Endpoint' : 'Register Webhook Endpoint'}
+        subtitle="Saved securely to PostgreSQL with encrypted HMAC-SHA256 signing."
       >
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           {formError && (
@@ -562,10 +717,11 @@ export function WebhookConfigTab({
               </span>
               <input
                 type="text"
+                disabled={Boolean(editingId)}
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder={makeSlug(name || 'website-leads')}
-                className="px-3 py-2 rounded-[8px] border border-light-outline-variant font-mono text-[13px] text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
+                className="px-3 py-2 rounded-[8px] border border-light-outline-variant font-mono text-[13px] text-light-on-surface disabled:bg-light-surface-container-low focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
               />
             </label>
 
@@ -591,7 +747,7 @@ export function WebhookConfigTab({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional notes on how this payload should be handled."
+              placeholder="Optional description for administrators."
               className="px-3 py-2 rounded-[8px] border border-light-outline-variant font-body text-[14px] text-light-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"
             />
           </label>
@@ -705,6 +861,7 @@ export function WebhookConfigTab({
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-light-outline-variant">
             <button
               type="button"
+              disabled={saving}
               onClick={() => setEditorOpen(false)}
               className="px-4 py-2 rounded-[8px] border border-light-outline-variant font-body text-[14px] font-semibold text-light-on-surface hover:bg-light-surface-container-low"
             >
@@ -712,19 +869,66 @@ export function WebhookConfigTab({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold hover:bg-light-primary-container"
+              disabled={saving}
+              className="px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold hover:bg-light-primary-container disabled:opacity-50"
             >
-              Save Draft
+              {saving ? 'Saving…' : editingId ? 'Save Changes' : 'Create Webhook'}
             </button>
           </div>
         </form>
       </Modal>
 
+      {/* One-time Signing Secret Modal */}
+      <Modal
+        open={Boolean(revealedSecret)}
+        onClose={() => setRevealedSecret(null)}
+        title="Copy Webhook Signing Secret"
+        subtitle="Store this secret securely in your external sender. It will not be shown again."
+      >
+        {revealedSecret && (
+          <div className="flex flex-col gap-4">
+            <div className="p-3 rounded-[8px] bg-light-surface-container-low border border-light-outline-variant font-mono text-[12px] text-light-on-surface break-all select-all">
+              {revealedSecret.value}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(revealedSecret.value).catch(() => {});
+                  setRevealedSecret((prev) => (prev ? { ...prev, copied: true } : null));
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] border border-light-outline-variant font-body text-[14px] font-semibold text-light-on-surface hover:bg-light-surface-container-low"
+              >
+                {revealedSecret.copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-success" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                    <span>Copy Secret</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRevealedSecret(null)}
+                className="px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete webhook draft?"
-        message={`Remove the draft configuration "${deleteTarget?.name || ''}" from this UI preview?`}
-        confirmLabel="Delete Draft"
+        title="Delete webhook endpoint?"
+        message={`Permanently remove "${deleteTarget?.name || ''}" and its field mappings? External requests to this URL will be rejected.`}
+        confirmLabel={deleting ? 'Deleting…' : 'Delete Webhook'}
+        busy={deleting}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
       />

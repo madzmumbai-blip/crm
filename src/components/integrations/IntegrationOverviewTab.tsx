@@ -4,40 +4,89 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Database,
   KeyRound,
   ScrollText,
+  ShieldCheck,
   Webhook,
 } from 'lucide-react';
 import { EmptyState } from '../EmptyState';
 import { formatISTDateTime } from '../../lib/format';
-import type { ApiLogEntry } from '../../types/crm';
+import type { ApiLogEntry, UserRecord } from '../../types/crm';
 import type {
-  CredentialDraft,
+  ApiKeyRecord,
+  IntegrationHealthResponse,
   IntegrationTab,
   WebhookEndpointConfig,
+  WebhookEventRecord,
 } from '../../types/integrations';
 
 interface IntegrationOverviewTabProps {
+  user: UserRecord;
+  health: IntegrationHealthResponse | null;
+  healthLoading: boolean;
   apiLogs: ApiLogEntry[];
+  webhookLogs: WebhookEventRecord[];
   logsLoading: boolean;
   webhooks: WebhookEndpointConfig[];
-  credentialDrafts: CredentialDraft[];
+  apiKeys: ApiKeyRecord[];
   onSwitchTab: (tab: IntegrationTab) => void;
 }
 
 export function IntegrationOverviewTab({
+  user,
+  health,
+  healthLoading,
   apiLogs,
+  webhookLogs,
   logsLoading,
   webhooks,
-  credentialDrafts,
+  apiKeys,
   onSwitchTab,
 }: IntegrationOverviewTabProps) {
-  const totalApiRequests = apiLogs.length;
-  const successfulRequests = apiLogs.filter((l) => l.status >= 200 && l.status < 400).length;
-  const failedRequests = apiLogs.filter((l) => l.status >= 400).length;
-  const enabledDraftWebhooks = webhooks.filter((w) => w.active).length;
+  const isAdmin = user.role === 'Admin';
+  const totalApiRequests = apiLogs.length + webhookLogs.length;
+  const successfulRequests =
+    apiLogs.filter((l) => l.status >= 200 && l.status < 400).length +
+    webhookLogs.filter((w) => w.status === 'Success').length;
+  const failedRequests =
+    apiLogs.filter((l) => l.status >= 400).length +
+    webhookLogs.filter((w) => w.status === 'Failed').length;
+  const activeWebhooksCount = webhooks.filter((w) => w.active).length;
 
-  const recentLogs = apiLogs.slice(0, 8);
+  const dbConnected = Boolean(health?.database?.connected ?? health?.databaseConnected);
+  const webhooksReady = Boolean(health?.features?.webhooksOperational ?? health?.operational);
+  const apiKeysReady = Boolean(health?.features?.apiKeysOperational);
+  const activeDbKeys = apiKeys.filter((k) => k.status === 'active').length;
+
+  const recentCombined = [
+    ...webhookLogs.map((w) => ({
+      id: `wh-${w.id}`,
+      timestamp: w.timestamp,
+      source: w.source || 'Webhook',
+      endpoint: `POST ${w.endpointPath}`,
+      ok: w.status === 'Success',
+      label: w.status,
+      httpStatus: w.httpStatus,
+      summary: w.errorMessage || `Target: ${w.targetModule}`,
+    })),
+    ...apiLogs.map((l) => ({
+      id: `api-${l.id}`,
+      timestamp: l.timestamp,
+      source: l.channel === 'internal' ? 'Internal CRM' : 'REST API',
+      endpoint: `${l.method} ${l.endpoint}`,
+      ok: l.status >= 200 && l.status < 400,
+      label: l.status >= 200 && l.status < 400 ? 'Success' : 'Failed',
+      httpStatus: l.status,
+      summary:
+        l.errorSummary ||
+        (typeof l.totalCount === 'number'
+          ? `${l.totalCount} received · ${l.createdCount ?? 0} created, ${l.updatedCount ?? 0} updated`
+          : `${l.latencyMs} ms`),
+    })),
+  ]
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    .slice(0, 8);
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,7 +105,7 @@ export function IntegrationOverviewTab({
             {logsLoading ? '—' : totalApiRequests.toLocaleString('en-IN')}
           </span>
           <span className="font-body text-[12px] text-light-on-surface-variant">
-            From existing <code className="font-mono text-[11px]">/api/api-logs</code>
+            Recorded REST API &amp; webhook requests
           </span>
         </article>
 
@@ -99,25 +148,121 @@ export function IntegrationOverviewTab({
             <span className="font-body text-[12px] font-semibold text-light-on-surface-variant">
               Active Webhooks
             </span>
-            <span className="w-8 h-8 rounded-[8px] bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-[8px] bg-light-surface-container-low text-light-primary flex items-center justify-center shrink-0">
               <Webhook className="w-4 h-4" aria-hidden="true" />
             </span>
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="font-headline text-[28px] leading-[34px] font-semibold text-light-on-surface tabular-nums">
-              0
-            </span>
-            <span className="font-body text-[12px] text-warning font-semibold">
-              Backend pending
-            </span>
-          </div>
+          <span className="font-headline text-[28px] leading-[34px] font-semibold text-light-on-surface tabular-nums">
+            {healthLoading ? '—' : activeWebhooksCount.toLocaleString('en-IN')}
+          </span>
           <span className="font-body text-[12px] text-light-on-surface-variant">
-            {enabledDraftWebhooks} of {webhooks.length} draft endpoints toggled on
+            {webhooksReady
+              ? `${webhooks.length} registered endpoint${webhooks.length === 1 ? '' : 's'}`
+              : 'Database setup required'}
           </span>
         </article>
       </div>
 
-      {/* Quick setup readiness cards */}
+      {/* Admin-only Infrastructure Status Panel */}
+      {isAdmin && (
+        <section className="bg-light-surface border border-light-outline-variant rounded-md p-5 flex flex-col gap-4">
+          <header className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-0.5">
+              <h2 className="font-headline text-[16px] font-semibold text-light-on-surface flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-light-primary" aria-hidden="true" />
+                <span>Integration Service Status</span>
+              </h2>
+              <p className="font-body text-[12px] text-light-on-surface-variant">
+                Live health checks reported by the CRM backend API.
+              </p>
+            </div>
+            {health?.checkedAt && (
+              <span className="font-mono text-[11px] text-light-on-surface-variant">
+                Checked {formatISTDateTime(health.checkedAt)}
+              </span>
+            )}
+          </header>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-[8px] bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+              <span className="font-body text-[11px] font-semibold text-light-on-surface-variant">
+                Backend API
+              </span>
+              <span className="font-body text-[13px] font-semibold text-success">
+                {healthLoading ? 'Checking…' : health?.backendConnected ? 'Connected' : 'Unavailable'}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-[8px] bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+              <span className="font-body text-[11px] font-semibold text-light-on-surface-variant flex items-center gap-1">
+                <Database className="w-3.5 h-3.5" aria-hidden="true" />
+                PostgreSQL Database
+              </span>
+              <span
+                className={`font-body text-[13px] font-semibold ${
+                  dbConnected && health?.database?.schemaReady
+                    ? 'text-success'
+                    : 'text-warning'
+                }`}
+              >
+                {healthLoading
+                  ? 'Checking…'
+                  : !health?.database?.configured
+                  ? 'Not Configured'
+                  : !dbConnected
+                  ? 'Connection Failed'
+                  : health?.database?.schemaReady
+                  ? 'Connected'
+                  : 'Schema Incomplete'}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-[8px] bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+              <span className="font-body text-[11px] font-semibold text-light-on-surface-variant">
+                API Credentials
+              </span>
+              <span
+                className={`font-body text-[13px] font-semibold ${
+                  apiKeysReady || health?.auth?.legacyApiKeyConfigured
+                    ? 'text-success'
+                    : 'text-warning'
+                }`}
+              >
+                {healthLoading
+                  ? 'Checking…'
+                  : apiKeysReady
+                  ? `${activeDbKeys} active scoped key${activeDbKeys === 1 ? '' : 's'}`
+                  : health?.auth?.legacyApiKeyConfigured
+                  ? 'Primary key configured'
+                  : 'Not Configured'}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-[8px] bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-1">
+              <span className="font-body text-[11px] font-semibold text-light-on-surface-variant">
+                Webhook Processing
+              </span>
+              <span
+                className={`font-body text-[13px] font-semibold ${
+                  webhooksReady ? 'text-success' : 'text-warning'
+                }`}
+              >
+                {healthLoading
+                  ? 'Checking…'
+                  : webhooksReady
+                  ? 'Operational'
+                  : !dbConnected
+                  ? 'Awaiting Database'
+                  : !health?.database?.schemaReady
+                  ? 'Awaiting Schema'
+                  : 'Awaiting Encryption Key'}
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Quick navigation cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         <button
           type="button"
@@ -125,21 +270,16 @@ export function IntegrationOverviewTab({
           className="text-left bg-light-surface border border-light-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low transition-colors"
         >
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Webhook className="w-4 h-4 text-light-primary" aria-hidden="true" />
-              <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-[11px] font-semibold">
-                UI Preview
-              </span>
-            </div>
+            <Webhook className="w-4 h-4 text-light-primary" aria-hidden="true" />
             <h3 className="font-headline text-[15px] font-semibold text-light-on-surface">
-              Webhook Configuration
+              Webhook Endpoints
             </h3>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Define target CRM modules and external-to-CRM field mappings for incoming webhooks.
+              Register incoming endpoints, target CRM modules, and payload field mappings.
             </p>
           </div>
           <span className="inline-flex items-center gap-1 font-body text-[12px] font-semibold text-light-primary">
-            Configure endpoints <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            Manage webhooks <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </span>
         </button>
 
@@ -149,21 +289,16 @@ export function IntegrationOverviewTab({
           className="text-left bg-light-surface border border-light-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low transition-colors"
         >
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <KeyRound className="w-4 h-4 text-light-primary" aria-hidden="true" />
-              <span className="px-2 py-0.5 rounded-full bg-info-container text-on-info-container font-body text-[11px] font-semibold">
-                {credentialDrafts.length} drafts
-              </span>
-            </div>
+            <KeyRound className="w-4 h-4 text-light-primary" aria-hidden="true" />
             <h3 className="font-headline text-[15px] font-semibold text-light-on-surface">
               API Credentials
             </h3>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Prepare scoped API keys and webhook signing credentials without exposing secrets.
+              Create, rotate, and revoke scoped server-side credentials for integrations.
             </p>
           </div>
           <span className="inline-flex items-center gap-1 font-body text-[12px] font-semibold text-light-primary">
-            Manage credentials <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            Manage keys <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </span>
         </button>
 
@@ -173,21 +308,16 @@ export function IntegrationOverviewTab({
           className="text-left bg-light-surface border border-light-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low transition-colors"
         >
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <BookOpen className="w-4 h-4 text-light-primary" aria-hidden="true" />
-              <span className="px-2 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-body text-[11px] font-semibold">
-                4 specs
-              </span>
-            </div>
+            <BookOpen className="w-4 h-4 text-light-primary" aria-hidden="true" />
             <h3 className="font-headline text-[15px] font-semibold text-light-on-surface">
               API Documentation
             </h3>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Copyable payload schemas, auth headers, and responses for leads, contacts, and enquiries.
+              Copyable request structures, payloads, auth headers, and responses.
             </p>
           </div>
           <span className="inline-flex items-center gap-1 font-body text-[12px] font-semibold text-light-primary">
-            Open documentation <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            View docs <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </span>
         </button>
 
@@ -197,17 +327,12 @@ export function IntegrationOverviewTab({
           className="text-left bg-light-surface border border-light-outline-variant rounded-md p-4 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low transition-colors"
         >
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <ScrollText className="w-4 h-4 text-light-primary" aria-hidden="true" />
-              <span className="px-2 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-body text-[11px] font-semibold">
-                Live + Planned
-              </span>
-            </div>
+            <ScrollText className="w-4 h-4 text-light-primary" aria-hidden="true" />
             <h3 className="font-headline text-[15px] font-semibold text-light-on-surface">
               Activity Logs
             </h3>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Inspect request status, timestamps, error messages, and pending webhook log slots.
+              Inspect API and webhook request statuses, timestamps, and error details.
             </p>
           </div>
           <span className="inline-flex items-center gap-1 font-body text-[12px] font-semibold text-light-primary">
@@ -216,7 +341,7 @@ export function IntegrationOverviewTab({
         </button>
       </div>
 
-      {/* Recent integration activity */}
+      {/* Recent activity */}
       <section className="bg-light-surface border border-light-outline-variant rounded-md overflow-hidden">
         <header className="px-5 py-4 border-b border-light-outline-variant flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
@@ -224,7 +349,7 @@ export function IntegrationOverviewTab({
               Recent Integration Activity
             </h2>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Shows recent live requests recorded by existing <code className="font-mono text-[11px]">/api/v1/*</code> endpoints. Incoming webhook events will appear here once backend processing is live.
+              Latest incoming API and webhook requests processed by the server.
             </p>
           </div>
           <button
@@ -241,13 +366,13 @@ export function IntegrationOverviewTab({
           <div className="p-8 text-center font-body text-[13px] text-light-on-surface-variant">
             Loading recent activity...
           </div>
-        ) : recentLogs.length === 0 ? (
+        ) : recentCombined.length === 0 ? (
           <div className="p-6">
             <EmptyState
               compact
               icon={Activity}
               title="No integration activity recorded yet"
-              description="Once external apps call /api/v1/leads or /api/v1/contacts — or after incoming webhook processing is wired up — recent requests will appear here."
+              description="External API requests and incoming webhook deliveries will appear here automatically."
             />
           </div>
         ) : (
@@ -273,39 +398,34 @@ export function IntegrationOverviewTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant font-body text-[13px] tabular-nums">
-                {recentLogs.map((log) => {
-                  const ok = log.status >= 200 && log.status < 400;
-                  return (
-                    <tr key={log.id} className="hover:bg-light-surface-container-low transition-colors">
-                      <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface-variant whitespace-nowrap">
-                        {formatISTDateTime(log.timestamp)}
-                      </td>
-                      <td className="px-4 py-3 text-light-on-surface whitespace-nowrap">
-                        {log.channel === 'internal' ? 'Internal CRM' : 'REST API'}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface whitespace-nowrap">
-                        {log.method} {log.endpoint}
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full font-body text-[11px] font-semibold ${
-                            ok
-                              ? 'bg-success-container text-on-success-container'
-                              : 'bg-light-error-container text-light-on-error-container'
-                          }`}
-                        >
-                          {ok ? 'Success' : 'Failed'} ({log.status})
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-light-on-surface-variant max-w-xs truncate">
-                        {log.errorSummary ||
-                          (typeof log.totalCount === 'number'
-                            ? `${log.totalCount} received · ${log.createdCount ?? 0} created, ${log.updatedCount ?? 0} updated`
-                            : `${log.latencyMs} ms`)}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {recentCombined.map((row) => (
+                  <tr key={row.id} className="hover:bg-light-surface-container-low transition-colors">
+                    <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface-variant whitespace-nowrap">
+                      {formatISTDateTime(row.timestamp)}
+                    </td>
+                    <td className="px-4 py-3 text-light-on-surface whitespace-nowrap">
+                      {row.source}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-light-on-surface whitespace-nowrap">
+                      {row.endpoint}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full font-body text-[11px] font-semibold ${
+                          row.ok
+                            ? 'bg-success-container text-on-success-container'
+                            : 'bg-light-error-container text-light-on-error-container'
+                        }`}
+                      >
+                        {row.label}
+                        {row.httpStatus ? ` (${row.httpStatus})` : ''}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-light-on-surface-variant max-w-xs truncate">
+                      {row.summary}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

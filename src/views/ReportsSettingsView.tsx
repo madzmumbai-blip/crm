@@ -292,17 +292,12 @@ export function ReportsSettingsView({
       {/* API & Webhooks Settings shortcut */}
       <section className="bg-light-surface border border-light-outline-variant rounded-md p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-headline text-[18px] font-semibold text-light-on-surface flex items-center gap-2">
-              <Webhook className="w-5 h-5 text-light-primary" aria-hidden="true" />
-              <span>API &amp; Webhooks</span>
-            </h2>
-            <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-[11px] font-semibold">
-              Webhook Backend Pending
-            </span>
-          </div>
+          <h2 className="font-headline text-[18px] font-semibold text-light-on-surface flex items-center gap-2">
+            <Webhook className="w-5 h-5 text-light-primary" aria-hidden="true" />
+            <span>API &amp; Webhooks</span>
+          </h2>
           <p className="font-body text-[13px] text-light-on-surface-variant">
-            Configure incoming webhook field mappings, review API documentation for leads, contacts, and enquiries, prepare scoped API credentials, and monitor integration activity.
+            Configure incoming webhook field mappings, review API documentation for leads, contacts, and enquiries, manage scoped API credentials, and monitor integration activity.
           </p>
         </div>
         {onNavigate && (

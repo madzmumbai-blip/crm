@@ -21,6 +21,7 @@ import {
   type TaskRecord,
   type TaskStatus,
 } from '../../src/types/crm';
+import { handleIntegrationRoute } from '../../server/integrations';
 import {
   createSessionToken,
   isAdminPasscodeConfigured,
@@ -642,12 +643,38 @@ export async function handleApiRequest(req: Request): Promise<Response> {
     return json(result, 200);
   }
 
+  // ---- INTEGRATION PUBLIC / API-KEY / WEBHOOK ROUTES ----
+  if (pathname === '/api/v1/enquiries' || pathname.startsWith('/api/webhooks/')) {
+    const legacyKey = pathname === '/api/v1/enquiries'
+      ? (await getLeadsApiKeyInfo()).value
+      : undefined;
+    const intRes = await handleIntegrationRoute(req, {
+      runtime: 'netlify-preview',
+      sessionUser: null,
+      legacyApiKeyConfigured: Boolean(legacyKey),
+      legacyApiKeyValue: legacyKey,
+    });
+    if (intRes) return intRes;
+  }
+
   // ---- SESSION AUTH GATE FOR ALL OTHER /api/* ROUTES ----
   const auth = await requireSession(req);
   if (!auth.user) {
     return json({ error: auth.error || 'Unauthorized' }, 401);
   }
   const ownerNames = buildOwnerNames();
+
+  // ---- AUTHENTICATED INTEGRATION ROUTES (/api/integrations/*) ----
+  if (pathname.startsWith('/api/integrations/')) {
+    const legacyInfo = await getLeadsApiKeyInfo().catch(() => null);
+    const intRes = await handleIntegrationRoute(req, {
+      runtime: 'netlify-preview',
+      sessionUser: auth.user,
+      legacyApiKeyConfigured: Boolean(legacyInfo?.value),
+      legacyApiKeyValue: legacyInfo?.value,
+    });
+    if (intRes) return intRes;
+  }
 
   // ---- AUTH ME ----
   if (pathname === '/api/auth/me' && method === 'GET') {

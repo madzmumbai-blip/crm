@@ -1,4 +1,4 @@
-import { Eye, Info, RefreshCw, ScrollText, Search } from 'lucide-react';
+import { Eye, RefreshCw, ScrollText, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '../EmptyState';
 import { Modal } from '../Modal';
@@ -108,13 +108,6 @@ export function WebhookActivityLogsTab({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="px-4 py-3 rounded-[8px] border border-warning/30 bg-warning-container/60 text-on-warning-container flex items-start gap-2.5">
-        <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="font-body text-[13px] leading-[19px]">
-          <strong>Live REST API + Planned Webhook Logs:</strong> Entries from existing <code className="font-mono text-[12px]">/api/v1/*</code> endpoints are loaded from <code className="font-mono text-[12px]">/api/api-logs</code>. Incoming webhook logs and pending queue items will populate after webhook backend processing is implemented.
-        </p>
-      </div>
-
       {/* Filters bar */}
       <div className="bg-light-surface border border-light-outline-variant rounded-md p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -139,8 +132,8 @@ export function WebhookActivityLogsTab({
             className="px-3 py-2 rounded-[8px] bg-light-surface border border-light-outline-variant font-body text-[13px] text-light-on-surface focus:border-light-primary focus:outline-none"
           >
             <option value="all">All Sources</option>
-            <option value="api">REST API (Existing)</option>
-            <option value="webhook">Webhooks (Backend Pending)</option>
+            <option value="api">REST API</option>
+            <option value="webhook">Webhooks</option>
           </select>
 
           <select
@@ -179,13 +172,13 @@ export function WebhookActivityLogsTab({
               icon={ScrollText}
               title={
                 sourceFilter === 'webhook'
-                  ? 'No incoming webhook requests (backend pending)'
+                  ? 'No incoming webhook deliveries yet'
                   : 'No matching integration requests'
               }
               description={
                 sourceFilter === 'webhook'
-                  ? 'Incoming webhook delivery logs will appear here once the webhook receiver backend is implemented.'
-                  : 'Adjust filters or send a request to /api/v1/leads or /api/v1/contacts to inspect live entries here.'
+                  ? 'Incoming webhook delivery logs will appear here once external services call your active endpoints.'
+                  : 'Adjust filters or send a request to /api/v1/leads or /api/v1/contacts to inspect recorded entries.'
               }
             />
           </div>

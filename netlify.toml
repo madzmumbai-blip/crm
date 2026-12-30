@@ -5,7 +5,7 @@
 
 [functions]
   node_bundler = "esbuild"
-  external_node_modules = ["exceljs"]
+  external_node_modules = ["exceljs", "pg"]
 
 # Keep SPA fallback non-forced so Netlify Functions v2 (/api/*) always take precedence.
 [[redirects]]
