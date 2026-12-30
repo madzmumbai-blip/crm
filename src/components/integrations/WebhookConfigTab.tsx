@@ -15,6 +15,7 @@ import { EmptyState } from '../EmptyState';
 import { Modal } from '../Modal';
 import { apiRequest } from '../../lib/api';
 import { formatISTDateTime } from '../../lib/format';
+import { getWebhookHealthStatus } from '../../lib/integrationHealth';
 import type { UserRecord } from '../../types/crm';
 import {
   FIELD_TRANSFORMS,
@@ -31,6 +32,8 @@ import {
 interface WebhookConfigTabProps {
   user: UserRecord;
   health: IntegrationHealthResponse | null;
+  healthLoading: boolean;
+  healthError: string | null;
   webhooks: WebhookEndpointConfig[];
   webhookEvents: WebhookEventRecord[];
   loading: boolean;
@@ -54,6 +57,8 @@ function makeId(prefix: string): string {
 export function WebhookConfigTab({
   user,
   health,
+  healthLoading,
+  healthError,
   webhooks,
   webhookEvents,
   loading,
@@ -61,6 +66,7 @@ export function WebhookConfigTab({
 }: WebhookConfigTabProps) {
   const isAdmin = user.role === 'Admin';
   const operational = Boolean(health?.features?.webhooksOperational);
+  const healthStatus = getWebhookHealthStatus(health, healthLoading, healthError);
   const origin =
     typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -363,18 +369,17 @@ export function WebhookConfigTab({
           )}
         </header>
 
-        {!operational && isAdmin && (
-          <div className="px-4 py-3 rounded-[8px] border border-light-outline-variant bg-light-surface-container-low font-body text-[13px] text-light-on-surface-variant flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {!health?.database?.configured
-                ? 'Connect Render PostgreSQL (DATABASE_URL) and set APP_ENCRYPTION_KEY on the server to register and process webhook endpoints.'
-                : !health?.database?.connected
-                ? 'Unable to reach PostgreSQL. Verify DATABASE_URL and TLS settings to enable webhooks.'
-                : !health?.database?.schemaReady
-                ? 'Apply db/schema.sql to PostgreSQL before creating webhook endpoints.'
-                : 'Configure APP_ENCRYPTION_KEY on the server to encrypt webhook signing secrets and activate endpoints.'}
-            </span>
-            {health?.database?.connected && !health?.database?.schemaReady && (
+        {!operational && isAdmin && healthStatus.message && (
+          <div
+            role={healthStatus.isError ? 'alert' : 'status'}
+            className={`px-4 py-3 rounded-[8px] border font-body text-[13px] flex flex-wrap items-center justify-between gap-3 ${
+              healthStatus.isError
+                ? 'border-light-error/30 bg-light-error-container text-light-on-error-container'
+                : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant'
+            }`}
+          >
+            <span>{healthStatus.message}</span>
+            {healthStatus.canInitializeSchema && (
               <button
                 type="button"
                 disabled={migrating}

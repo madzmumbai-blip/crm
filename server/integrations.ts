@@ -588,7 +588,7 @@ function sanitizePayloadSummary(obj: unknown): Record<string, unknown> {
 }
 
 export interface IntegrationRouteContext {
-  runtime: 'vercel' | 'netlify-preview';
+  runtime: 'vercel' | 'netlify' | 'netlify-preview';
   sessionUser: UserRecord | null;
   legacyApiKeyConfigured: boolean;
   legacyApiKeyValue?: string;

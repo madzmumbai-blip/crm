@@ -92,6 +92,12 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+export function resolveNetlifyRuntime(): 'netlify' | 'netlify-preview' {
+  return process.env.NETLIFY === 'true' && process.env.NETLIFY_DEV !== 'true'
+    ? 'netlify'
+    : 'netlify-preview';
+}
+
 function formatInrPlain(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -644,12 +650,13 @@ export async function handleApiRequest(req: Request): Promise<Response> {
   }
 
   // ---- INTEGRATION PUBLIC / API-KEY / WEBHOOK ROUTES ----
+  const runtimeLabel = resolveNetlifyRuntime();
   if (pathname === '/api/v1/enquiries' || pathname.startsWith('/api/webhooks/')) {
     const legacyKey = pathname === '/api/v1/enquiries'
       ? (await getLeadsApiKeyInfo()).value
       : undefined;
     const intRes = await handleIntegrationRoute(req, {
-      runtime: 'netlify-preview',
+      runtime: runtimeLabel,
       sessionUser: null,
       legacyApiKeyConfigured: Boolean(legacyKey),
       legacyApiKeyValue: legacyKey,
@@ -668,7 +675,7 @@ export async function handleApiRequest(req: Request): Promise<Response> {
   if (pathname.startsWith('/api/integrations/')) {
     const legacyInfo = await getLeadsApiKeyInfo().catch(() => null);
     const intRes = await handleIntegrationRoute(req, {
-      runtime: 'netlify-preview',
+      runtime: runtimeLabel,
       sessionUser: auth.user,
       legacyApiKeyConfigured: Boolean(legacyInfo?.value),
       legacyApiKeyValue: legacyInfo?.value,

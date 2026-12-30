@@ -14,6 +14,7 @@ import { EmptyState } from '../EmptyState';
 import { Modal } from '../Modal';
 import { apiRequest } from '../../lib/api';
 import { formatISTDateTime } from '../../lib/format';
+import { getApiKeysHealthStatus } from '../../lib/integrationHealth';
 import type { RouteView, UserRecord } from '../../types/crm';
 import {
   API_KEY_SCOPES,
@@ -24,6 +25,8 @@ import {
 interface ApiKeysUiTabProps {
   user: UserRecord;
   health: IntegrationHealthResponse | null;
+  healthLoading: boolean;
+  healthError: string | null;
   apiKeys: ApiKeyRecord[];
   loading: boolean;
   onRefresh: () => Promise<void>;
@@ -33,6 +36,8 @@ interface ApiKeysUiTabProps {
 export function ApiKeysUiTab({
   user,
   health,
+  healthLoading,
+  healthError,
   apiKeys,
   loading,
   onRefresh,
@@ -40,6 +45,7 @@ export function ApiKeysUiTab({
 }: ApiKeysUiTabProps) {
   const isAdmin = user.role === 'Admin';
   const operational = Boolean(health?.features?.apiKeysOperational);
+  const healthStatus = getApiKeysHealthStatus(health, healthLoading, healthError);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -235,16 +241,17 @@ export function ApiKeysUiTab({
           )}
         </header>
 
-        {!operational && isAdmin && (
-          <div className="px-5 py-3 border-b border-light-outline-variant bg-light-surface-container-low font-body text-[13px] text-light-on-surface-variant flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {!health?.database?.configured
-                ? 'Connect Render PostgreSQL (DATABASE_URL) to create and manage additional scoped API keys. Your primary LEADS_API_KEY above remains active.'
-                : !health?.database?.connected
-                ? 'Unable to connect to PostgreSQL. Verify DATABASE_URL to enable scoped API key management.'
-                : 'Apply db/schema.sql to PostgreSQL before creating scoped API keys.'}
-            </span>
-            {health?.database?.connected && !health?.database?.schemaReady && (
+        {!operational && isAdmin && healthStatus.message && (
+          <div
+            role={healthStatus.isError ? 'alert' : 'status'}
+            className={`px-5 py-3 border-b font-body text-[13px] flex flex-wrap items-center justify-between gap-3 ${
+              healthStatus.isError
+                ? 'border-light-error/30 bg-light-error-container text-light-on-error-container'
+                : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface-variant'
+            }`}
+          >
+            <span>{healthStatus.message}</span>
+            {healthStatus.canInitializeSchema && (
               <button
                 type="button"
                 disabled={migrating}

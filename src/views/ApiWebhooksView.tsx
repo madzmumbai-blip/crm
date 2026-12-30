@@ -45,6 +45,7 @@ export function ApiWebhooksView({
   const [activeTab, setActiveTab] = useState<IntegrationTab>('overview');
   const [health, setHealth] = useState<IntegrationHealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   const [apiLogs, setApiLogs] = useState<ApiLogEntry[]>([]);
   const [webhookEvents, setWebhookEvents] = useState<WebhookEventRecord[]>([]);
@@ -57,20 +58,25 @@ export function ApiWebhooksView({
 
   const loadAll = useCallback(async () => {
     setHealthLoading(true);
+    setHealthError(null);
     setLogsLoading(true);
     setLoadError(null);
 
-    try {
-      const [healthRes, logsRes] = await Promise.all([
-        apiRequest<IntegrationHealthResponse>('/api/integrations/health'),
-        apiRequest<{ items: ApiLogEntry[] }>('/api/api-logs').catch((err) => {
-          setLoadError(err instanceof Error ? err.message : 'Unable to load API logs.');
-          return { items: [] as ApiLogEntry[] };
-        }),
-      ]);
+    const logsPromise = apiRequest<{ items: ApiLogEntry[] }>('/api/api-logs')
+      .then((res) => {
+        setApiLogs(res.items || []);
+      })
+      .catch((err) => {
+        setLoadError(err instanceof Error ? err.message : 'Unable to load API logs.');
+      })
+      .finally(() => {
+        setLogsLoading(false);
+      });
 
+    try {
+      const healthRes = await apiRequest<IntegrationHealthResponse>('/api/integrations/health');
       setHealth(healthRes);
-      setApiLogs(logsRes.items || []);
+      setHealthError(null);
 
       const apiKeysReady = Boolean(healthRes.features?.apiKeysOperational);
       const dbReadyForWebhooks = Boolean(
@@ -106,17 +112,17 @@ export function ApiWebhooksView({
         setWebhookEvents([]);
       }
     } catch (err) {
-      setLoadError(
-        err instanceof Error ? err.message : 'Unable to check integration service status.'
-      );
+      const message =
+        err instanceof Error ? err.message : 'Unable to check integration service status.';
+      setHealthError(message);
       setHealth(null);
       setApiKeys([]);
       setWebhooks([]);
       setWebhookEvents([]);
     } finally {
       setHealthLoading(false);
-      setLogsLoading(false);
       setConfigLoading(false);
+      await logsPromise;
     }
   }, [isAdmin]);
 
@@ -208,6 +214,8 @@ export function ApiWebhooksView({
         <WebhookConfigTab
           user={user}
           health={health}
+          healthLoading={healthLoading}
+          healthError={healthError}
           webhooks={webhooks}
           webhookEvents={webhookEvents}
           loading={configLoading}
@@ -218,6 +226,8 @@ export function ApiWebhooksView({
         <ApiKeysUiTab
           user={user}
           health={health}
+          healthLoading={healthLoading}
+          healthError={healthError}
           apiKeys={apiKeys}
           loading={configLoading}
           onRefresh={loadAll}

@@ -79,7 +79,7 @@ export interface WebhookEventRecord {
 }
 
 export interface IntegrationHealthResponse {
-  runtime?: 'vercel' | 'netlify-preview';
+  runtime?: 'vercel' | 'netlify' | 'netlify-preview';
   backendConnected?: boolean;
   operational?: boolean;
   databaseConnected?: boolean;
