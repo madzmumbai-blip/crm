@@ -191,6 +191,7 @@ export type RouteView =
   | 'companies'
   | 'tasks'
   | 'reports-settings'
+  | 'api-webhooks'
   | 'api-logs';
 
 export const LEAD_STATUSES: LeadStatus[] = ['New', 'Contacted', 'Qualified', 'Unqualified'];

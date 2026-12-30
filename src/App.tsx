@@ -4,6 +4,7 @@ import { AuthGate, type AuthStatusResponse } from './components/AuthGate';
 import { apiRequest, setAuthToken, setUnauthorizedHandler } from './lib/api';
 import type { RouteView, UserRecord } from './types/crm';
 import { ApiLogsView } from './views/ApiLogsView';
+import { ApiWebhooksView } from './views/ApiWebhooksView';
 import { CompaniesView } from './views/CompaniesView';
 import { ContactDetailView } from './views/ContactDetailView';
 import { ContactsView } from './views/ContactsView';
@@ -170,7 +171,18 @@ export default function App() {
         />
       )}
       {activeView === 'reports-settings' && (
-        <ReportsSettingsView user={user} refreshSignal={refreshSignal} />
+        <ReportsSettingsView
+          user={user}
+          refreshSignal={refreshSignal}
+          onNavigate={handleNavigate}
+        />
+      )}
+      {activeView === 'api-webhooks' && (
+        <ApiWebhooksView
+          user={user}
+          refreshSignal={refreshSignal}
+          onNavigate={handleNavigate}
+        />
       )}
       {activeView === 'api-logs' && (
         <ApiLogsView user={user} refreshSignal={refreshSignal} />

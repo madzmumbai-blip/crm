@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   BarChart3,
   Check,
   Copy,
@@ -8,6 +9,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   RefreshCw,
+  Webhook,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -17,12 +19,14 @@ import type {
   ReportRange,
   ReportResponse,
   ReportType,
+  RouteView,
   UserRecord,
 } from '../types/crm';
 
 interface ReportsSettingsViewProps {
   user: UserRecord;
   refreshSignal: number;
+  onNavigate?: (view: RouteView) => void;
 }
 
 interface ApiKeySettingsResponse {
@@ -37,6 +41,7 @@ interface ApiKeySettingsResponse {
 export function ReportsSettingsView({
   user,
   refreshSignal,
+  onNavigate,
 }: ReportsSettingsViewProps) {
   const isAdmin = user.role === 'Admin';
 
@@ -282,6 +287,34 @@ export function ReportsSettingsView({
             </tbody>
           </table>
         </div>
+      </section>
+
+      {/* API & Webhooks Settings shortcut */}
+      <section className="bg-light-surface border border-light-outline-variant rounded-md p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-headline text-[18px] font-semibold text-light-on-surface flex items-center gap-2">
+              <Webhook className="w-5 h-5 text-light-primary" aria-hidden="true" />
+              <span>API &amp; Webhooks</span>
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-[11px] font-semibold">
+              Webhook Backend Pending
+            </span>
+          </div>
+          <p className="font-body text-[13px] text-light-on-surface-variant">
+            Configure incoming webhook field mappings, review API documentation for leads, contacts, and enquiries, prepare scoped API credentials, and monitor integration activity.
+          </p>
+        </div>
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('api-webhooks')}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-light-primary text-light-on-primary font-body text-[14px] font-semibold hover:bg-light-primary-container transition-colors whitespace-nowrap"
+          >
+            <span>Open API &amp; Webhooks</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
       </section>
 
       {/* Admin-only API Key section */}

@@ -12,6 +12,7 @@ import {
   Search,
   User,
   Users,
+  Webhook,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -44,6 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'companies', label: 'Companies', icon: Building2 },
   { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'reports-settings', label: 'Reports & Settings', icon: BarChart3 },
+  { id: 'api-webhooks', label: 'API & Webhooks', icon: Webhook },
   { id: 'api-logs', label: 'API Logs', icon: ScrollText },
 ];
 
@@ -435,6 +437,17 @@ export function AppShell({
                     >
                       <BarChart3 className="w-4 h-4 text-light-on-surface-variant" />
                       <span>Reports &amp; Settings</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        onNavigate('api-webhooks');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-4 py-2 font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low"
+                    >
+                      <Webhook className="w-4 h-4 text-light-on-surface-variant" />
+                      <span>API &amp; Webhooks</span>
                     </button>
                     <button
                       type="button"
